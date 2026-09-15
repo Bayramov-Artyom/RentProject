@@ -36,10 +36,7 @@ export function Header() {
                 </div>
                 <div className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#d4a853] opacity-0 group-hover:opacity-100 transition-opacity" />
               </div>
-              <div className="flex flex-col">
-                <span className="text-lg font-bold text-[#0f1729] leading-none tracking-tight">АрендаПро</span>
-                <span className="text-[9px] uppercase tracking-[0.2em] text-[#d4a853] font-semibold">premium spaces</span>
-              </div>
+              <span className="text-lg font-bold text-[#0f1729] leading-none tracking-tight">АрендаПро</span>
             </Link>
             <nav className="hidden md:flex items-center gap-1">
               <Link to="/" className="relative px-4 py-2 text-sm font-medium text-[#475569] hover:text-[#0f1729] transition-colors group">
@@ -124,12 +121,9 @@ export function Footer() {
             <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#d4a853] to-[#c49a3c] flex items-center justify-center">
               <Building2 className="w-5 h-5 text-[#0f1729]" />
             </div>
-            <div>
-              <div className="font-bold text-lg">АрендаПро</div>
-              <div className="text-[10px] uppercase tracking-[0.2em] text-[#d4a853]">premium spaces</div>
-            </div>
+            <div className="font-bold text-lg">АрендаПро</div>
           </div>
-          <p className="text-sm text-white/50">© 2024 АрендаПро. Сервис аренды премиальных помещений для бизнеса.</p>
+          <p className="text-sm text-white/50">© 2024 АрендаПро. Сервис аренды помещений для бизнеса.</p>
         </div>
       </div>
     </footer>

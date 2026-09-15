@@ -43,7 +43,7 @@ export default function HomePage() {
           <div className="max-w-3xl animate-fade-in-up">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm mb-6">
               <Sparkles className="w-3.5 h-3.5 text-[#d4a853]" />
-              <span className="text-xs font-medium text-white/80 tracking-wide">Премиальные помещения для вашего бизнеса</span>
+              <span className="text-xs font-medium text-white/80 tracking-wide">Помещения для вашего бизнеса</span>
             </div>
             <h1 className="text-4xl md:text-6xl font-bold text-white leading-[1.1] mb-6">
               Найдите идеальное
