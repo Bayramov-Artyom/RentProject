@@ -1,5 +1,4 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
 import { getCurrentUser } from '../../lib/auth';
 import { getMembersByUser, getOrgById, getRoomsByOrg, updateRoom, createRoom } from '../../lib/db';
 import { canManageOrg } from '../../lib/permissions';
@@ -11,7 +10,7 @@ import { Plus, Edit, Power, Eye } from 'lucide-react';
 
 export default function OrgRoomsPage() {
   const user = getCurrentUser();
-  const navigate = useNavigate();
+  const navigate = React.useMemo(() => null, []);
   const [showForm, setShowForm] = React.useState(false);
   const [editRoom, setEditRoom] = React.useState<Room | null>(null);
   const [, setRefresh] = React.useState(0);
@@ -21,37 +20,29 @@ export default function OrgRoomsPage() {
   const org = getOrgById(members[0].organizationId);
   if (!org) return null;
   const { canManage } = canManageOrg(user, org.id);
-
   const rooms = getRoomsByOrg(org.id);
 
-  const handleDeactivate = (roomId: string) => {
-    updateRoom(roomId, { status: 'INACTIVE' });
-    setRefresh(r => r + 1);
-  };
-
-  const handleActivate = (roomId: string) => {
-    updateRoom(roomId, { status: 'ACTIVE' });
-    setRefresh(r => r + 1);
-  };
+  const handleDeactivate = (roomId: string) => { updateRoom(roomId, { status: 'INACTIVE' }); setRefresh(r => r + 1); };
+  const handleActivate = (roomId: string) => { updateRoom(roomId, { status: 'ACTIVE' }); setRefresh(r => r + 1); };
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-lg font-semibold text-gray-900">Помещения ({rooms.length})</h2>
+        <h2 className="text-lg font-bold text-[#0f1729]">Помещения <span className="text-[#94a3b8] font-normal">({rooms.length})</span></h2>
         {canManage && (
-          <Button onClick={() => { setEditRoom(null); setShowForm(true); }}>
+          <Button variant="gold" onClick={() => { setEditRoom(null); setShowForm(true); }}>
             <Plus className="w-4 h-4 mr-1" /> Добавить
           </Button>
         )}
       </div>
 
       <div className="space-y-3">
-        {rooms.map(room => (
-          <Card key={room.id} className="p-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {rooms.map((room, i) => (
+          <div key={room.id} className={`card-premium rounded-xl p-5 animate-fade-in-up stagger-${Math.min(i + 1, 6)}`}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex-1">
-                <div className="flex items-center gap-2 mb-1">
-                  <h3 className="font-semibold text-gray-900">{room.name}</h3>
+                <div className="flex items-center gap-2 mb-2 flex-wrap">
+                  <h3 className="font-bold text-[#0f1729]">{room.name}</h3>
                   <Badge variant={room.status === 'ACTIVE' ? 'green' : 'red'}>
                     {room.status === 'ACTIVE' ? 'Активно' : 'Неактивно'}
                   </Badge>
@@ -59,59 +50,51 @@ export default function OrgRoomsPage() {
                     {VISIBILITY_LABELS[room.visibility]}
                   </Badge>
                 </div>
-                <div className="text-sm text-gray-500">
+                <div className="text-sm text-[#64748b] mb-1">
                   {ROOM_TYPE_LABELS[room.roomType]} • {room.capacity} чел. • {room.address}
                 </div>
-                <div className="text-sm font-medium text-indigo-600 mt-1">
+                <div className="text-sm font-bold text-[#0f1729]">
                   {formatPrice(room.pricePerHour || room.pricePerDay || room.pricePerWeek || room.pricePerMonth || 0)}
                   {room.rentType === 'HOURLY' ? '/час' : room.rentType === 'DAILY' ? '/день' : room.rentType === 'WEEKLY' ? '/нед' : '/мес'}
                 </div>
               </div>
               {canManage && (
                 <div className="flex items-center gap-2">
-                  <button onClick={() => { setEditRoom(room); setShowForm(true); }} className="text-gray-500 hover:text-indigo-600" title="Редактировать">
+                  <button onClick={() => { setEditRoom(room); setShowForm(true); }} className="w-9 h-9 flex items-center justify-center rounded-lg text-[#64748b] hover:text-[#1e3a5f] hover:bg-[#f4f1ea] transition-all" title="Редактировать">
                     <Edit className="w-4 h-4" />
                   </button>
                   {room.status === 'ACTIVE' ? (
-                    <button onClick={() => handleDeactivate(room.id)} className="text-gray-500 hover:text-red-600" title="Деактивировать">
+                    <button onClick={() => handleDeactivate(room.id)} className="w-9 h-9 flex items-center justify-center rounded-lg text-[#64748b] hover:text-rose-600 hover:bg-rose-50 transition-all" title="Деактивировать">
                       <Power className="w-4 h-4" />
                     </button>
                   ) : (
-                    <button onClick={() => handleActivate(room.id)} className="text-gray-500 hover:text-green-600" title="Активировать">
+                    <button onClick={() => handleActivate(room.id)} className="w-9 h-9 flex items-center justify-center rounded-lg text-[#64748b] hover:text-emerald-600 hover:bg-emerald-50 transition-all" title="Активировать">
                       <Eye className="w-4 h-4" />
                     </button>
                   )}
                 </div>
               )}
             </div>
-          </Card>
+          </div>
         ))}
       </div>
 
       {rooms.length === 0 && (
-        <div className="text-center py-12">
-          <div className="text-4xl mb-3">🏢</div>
-          <p className="text-gray-500">Пока нет помещений</p>
+        <div className="text-center py-16 animate-fade-in">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-[#f4f1ea] to-[#e8e4dc] flex items-center justify-center">
+            <span className="text-2xl">🏢</span>
+          </div>
+          <p className="text-[#64748b]">Пока нет помещений</p>
         </div>
       )}
 
-      <RoomFormModal
-        isOpen={showForm}
-        onClose={() => setShowForm(false)}
-        room={editRoom}
-        orgId={org.id}
-        onSave={() => { setShowForm(false); setRefresh(r => r + 1); }}
-      />
+      <RoomFormModal isOpen={showForm} onClose={() => setShowForm(false)} room={editRoom} orgId={org.id} onSave={() => { setShowForm(false); setRefresh(r => r + 1); }} />
     </div>
   );
 }
 
 function RoomFormModal({ isOpen, onClose, room, orgId, onSave }: {
-  isOpen: boolean;
-  onClose: () => void;
-  room: Room | null;
-  orgId: string;
-  onSave: () => void;
+  isOpen: boolean; onClose: () => void; room: Room | null; orgId: string; onSave: () => void;
 }) {
   const [name, setName] = React.useState(room?.name || '');
   const [description, setDescription] = React.useState(room?.description || '');
@@ -129,25 +112,16 @@ function RoomFormModal({ isOpen, onClose, room, orgId, onSave }: {
 
   React.useEffect(() => {
     if (room) {
-      setName(room.name);
-      setDescription(room.description);
-      setAddress(room.address);
-      setCity(room.city);
-      setRoomType(room.roomType);
-      setVisibility(room.visibility);
-      setRentType(room.rentType);
+      setName(room.name); setDescription(room.description); setAddress(room.address); setCity(room.city);
+      setRoomType(room.roomType); setVisibility(room.visibility); setRentType(room.rentType);
       setPrice(String(room.pricePerHour || room.pricePerDay || room.pricePerWeek || room.pricePerMonth || ''));
-      setCapacity(String(room.capacity));
-      setArea(String(room.area || ''));
-      setMinDuration(String(room.minBookingDuration));
+      setCapacity(String(room.capacity)); setArea(String(room.area || '')); setMinDuration(String(room.minBookingDuration));
       setPhotoUrl(room.photos?.[0]?.url || '');
     }
   }, [room]);
 
   const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-
+    e.preventDefault(); setError('');
     if (!name || name.length < 3) { setError('Название должно содержать минимум 3 символа'); return; }
     if (!address) { setError('Укажите адрес'); return; }
     if (!capacity || Number(capacity) < 1) { setError('Укажите вместимость'); return; }
@@ -160,29 +134,13 @@ function RoomFormModal({ isOpen, onClose, room, orgId, onSave }: {
     else priceData.pricePerMonth = priceNum;
 
     const roomData = {
-      organizationId: orgId,
-      name,
-      slug: room?.slug || generateSlug(name),
-      description,
-      address,
-      city,
-      capacity: Number(capacity),
-      area: area ? Number(area) : undefined,
-      roomType,
-      visibility,
-      rentType,
-      ...priceData,
-      currency: 'RUB',
-      minBookingDuration: Number(minDuration),
-      status: 'ACTIVE' as const,
+      organizationId: orgId, name, slug: room?.slug || generateSlug(name), description, address, city,
+      capacity: Number(capacity), area: area ? Number(area) : undefined, roomType, visibility, rentType,
+      ...priceData, currency: 'RUB', minBookingDuration: Number(minDuration), status: 'ACTIVE' as const,
       photos: photoUrl ? [{ id: Math.random().toString(36), roomId: '', url: photoUrl, sortOrder: 0, createdAt: new Date().toISOString() }] : [],
     };
-
-    if (room) {
-      updateRoom(room.id, roomData);
-    } else {
-      createRoom(roomData as any);
-    }
+    if (room) updateRoom(room.id, roomData);
+    else createRoom(roomData as any);
     onSave();
   };
 
@@ -211,10 +169,10 @@ function RoomFormModal({ isOpen, onClose, room, orgId, onSave }: {
           <Input label="Мин. время (мин)" type="number" value={minDuration} onChange={e => setMinDuration(e.target.value)} min={15} />
         </div>
         <Input label="URL фото" value={photoUrl} onChange={e => setPhotoUrl(e.target.value)} placeholder="https://..." />
-        {error && <div className="text-sm text-red-600 bg-red-50 p-2 rounded">{error}</div>}
-        <div className="flex gap-3 justify-end">
+        {error && <div className="text-sm text-rose-600 bg-rose-50 border border-rose-100 p-2.5 rounded-lg">{error}</div>}
+        <div className="flex gap-3 justify-end pt-2">
           <Button type="button" variant="secondary" onClick={onClose}>Отмена</Button>
-          <Button type="submit">{room ? 'Сохранить' : 'Создать'}</Button>
+          <Button type="submit" variant="gold">{room ? 'Сохранить' : 'Создать'}</Button>
         </div>
       </form>
     </Modal>

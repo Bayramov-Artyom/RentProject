@@ -3,7 +3,7 @@ import { getCurrentUser } from '../../lib/auth';
 import { getMembersByUser, getOrgById, updateOrganization } from '../../lib/db';
 import { isOrgOwner } from '../../lib/permissions';
 import { Card, Button, Input, Textarea } from '../../components/ui';
-import { Save } from 'lucide-react';
+import { Save, CheckCircle2 } from 'lucide-react';
 
 export default function OrgSettingsPage() {
   const user = getCurrentUser();
@@ -13,9 +13,8 @@ export default function OrgSettingsPage() {
   const members = getMembersByUser(user.id);
   const org = getOrgById(members[0].organizationId);
   if (!org) return null;
-
   if (!isOrgOwner(user, org.id)) {
-    return <div className="text-center py-12 text-gray-500">Только владелец может изменять настройки организации</div>;
+    return <div className="text-center py-16 text-[#64748b]">Только владелец может изменять настройки</div>;
   }
 
   const [name, setName] = React.useState(org.name);
@@ -30,16 +29,21 @@ export default function OrgSettingsPage() {
   };
 
   return (
-    <div className="max-w-2xl">
-      <h2 className="text-lg font-semibold text-gray-900 mb-6">Настройки организации</h2>
-      <Card className="p-6">
-        <form onSubmit={handleSubmit} className="space-y-4">
+    <div className="max-w-2xl animate-fade-in-up">
+      <div className="accent-line mb-3" />
+      <h2 className="text-lg font-bold text-[#0f1729] mb-6">Настройки организации</h2>
+      <Card className="p-6" premium>
+        <form onSubmit={handleSubmit} className="space-y-5">
           <Input label="Название организации" value={name} onChange={e => setName(e.target.value)} required />
           <Textarea label="Описание" value={description} onChange={e => setDescription(e.target.value)} rows={3} />
           <Input label="URL логотипа" value={logo} onChange={e => setLogo(e.target.value)} placeholder="https://..." />
-          {saved && <div className="text-sm text-green-600 bg-green-50 p-2 rounded">✓ Настройки сохранены</div>}
-          <Button type="submit">
-            <Save className="w-4 h-4 mr-1" /> Сохранить
+          {saved && (
+            <div className="flex items-center gap-2 text-sm text-emerald-700 bg-emerald-50 border border-emerald-100 p-3 rounded-lg animate-fade-in">
+              <CheckCircle2 className="w-4 h-4" /> Настройки сохранены
+            </div>
+          )}
+          <Button type="submit" variant="gold">
+            <Save className="w-4 h-4 mr-1.5" /> Сохранить
           </Button>
         </form>
       </Card>

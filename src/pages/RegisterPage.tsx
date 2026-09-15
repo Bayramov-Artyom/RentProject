@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { register } from '../lib/auth';
 import { Input, Button } from '../components/ui';
-import { Building2 } from 'lucide-react';
+import { Building2, ArrowRight } from 'lucide-react';
 
 export default function RegisterPage() {
   const [name, setName] = React.useState('');
@@ -16,7 +16,6 @@ export default function RegisterPage() {
     e.preventDefault();
     setError('');
     setLoading(true);
-
     setTimeout(() => {
       const result = register(name, email, password);
       if (result.success) {
@@ -30,18 +29,20 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md">
+    <div className="min-h-[calc(100vh-200px)] flex items-center justify-center px-4 py-12 relative overflow-hidden">
+      <div className="absolute top-10 left-10 w-96 h-96 bg-[#d4a853]/5 rounded-full blur-3xl" />
+      <div className="absolute bottom-10 right-10 w-80 h-80 bg-[#1e3a5f]/5 rounded-full blur-3xl" />
+
+      <div className="w-full max-w-md relative animate-fade-in-up">
         <div className="text-center mb-8">
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <Building2 className="w-8 h-8 text-indigo-600" />
-            <span className="text-2xl font-bold text-gray-900">АрендаПро</span>
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-[#0f1729] to-[#1e3a5f] mb-5 shadow-lg shadow-[#0f1729]/20">
+            <Building2 className="w-7 h-7 text-[#d4a853]" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">Регистрация</h1>
-          <p className="text-gray-500 mt-1">Создайте аккаунт для бронирования помещений</p>
+          <h1 className="text-2xl font-bold text-[#0f1729] mb-2">Создайте аккаунт</h1>
+          <p className="text-[#64748b]">Начните бронировать помещения прямо сейчас</p>
         </div>
 
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <div className="bg-white rounded-2xl shadow-xl shadow-[#0f1729]/5 border border-[#e8e4dc] p-7 animate-scale-in">
           <form onSubmit={handleSubmit} className="space-y-4">
             <Input
               id="name"
@@ -72,18 +73,20 @@ export default function RegisterPage() {
               minLength={6}
             />
             {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+              <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-lg text-sm animate-fade-in">
                 {error}
               </div>
             )}
             <Button type="submit" className="w-full" size="lg" disabled={loading}>
-              {loading ? 'Регистрация...' : 'Зарегистрироваться'}
+              {loading ? 'Регистрация...' : (
+                <>Создать аккаунт <ArrowRight className="w-4 h-4 ml-1" /></>
+              )}
             </Button>
           </form>
 
-          <div className="mt-4 text-center text-sm text-gray-500">
+          <div className="mt-5 text-center text-sm text-[#64748b]">
             Уже есть аккаунт?{' '}
-            <Link to="/login" className="text-indigo-600 hover:text-indigo-700 font-medium">Войти</Link>
+            <Link to="/login" className="text-[#1e3a5f] hover:text-[#d4a853] font-semibold transition-colors">Войти</Link>
           </div>
         </div>
       </div>

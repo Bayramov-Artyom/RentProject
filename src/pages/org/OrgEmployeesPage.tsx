@@ -20,144 +20,107 @@ export default function OrgEmployeesPage() {
   const org = getOrgById(members[0].organizationId);
   if (!org) return null;
   const { canManage } = canManageOrg(user, org.id);
-  const isOwner = isOrgOwner(user, org.id);
-
-  if (!canManage) {
-    return <div className="text-center py-12 text-gray-500">У вас нет доступа к управлению сотрудниками</div>;
-  }
+  const owner = isOrgOwner(user, org.id);
+  if (!canManage) return <div className="text-center py-16 text-[#64748b]">У вас нет доступа к управлению сотрудниками</div>;
 
   const orgMembers = getMembersByOrg(org.id);
 
   const handleInvite = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
+    e.preventDefault(); setError('');
     const existingUser = getUserByEmail(inviteEmail);
-    if (!existingUser) {
-      setError('Пользователь с таким email не найден. Пользователь должен сначала зарегистрироваться.');
-      return;
-    }
+    if (!existingUser) { setError('Пользователь с таким email не найден'); return; }
     const existingMember = orgMembers.find(m => m.userId === existingUser.id);
-    if (existingMember) {
-      setError('Этот пользователь уже является участником организации');
-      return;
-    }
-    createMember({
-      organizationId: org.id,
-      userId: existingUser.id,
-      role: inviteRole,
-      invitedAt: new Date().toISOString(),
-      joinedAt: new Date().toISOString(),
-      status: 'ACTIVE',
-    });
-    setShowInvite(false);
-    setInviteEmail('');
-    setRefresh(r => r + 1);
+    if (existingMember) { setError('Этот пользователь уже участник организации'); return; }
+    createMember({ organizationId: org.id, userId: existingUser.id, role: inviteRole, invitedAt: new Date().toISOString(), joinedAt: new Date().toISOString(), status: 'ACTIVE' });
+    setShowInvite(false); setInviteEmail(''); setRefresh(r => r + 1);
   };
 
-  const handleChangeRole = (memberId: string, newRole: OrgRole) => {
-    updateMember(memberId, { role: newRole });
-    setRefresh(r => r + 1);
-  };
-
-  const handleBlock = (memberId: string) => {
-    updateMember(memberId, { status: 'BLOCKED' });
-    setRefresh(r => r + 1);
-  };
-
-  const handleUnblock = (memberId: string) => {
-    updateMember(memberId, { status: 'ACTIVE' });
-    setRefresh(r => r + 1);
-  };
-
-  const handleDelete = (memberId: string) => {
-    deleteMember(memberId);
-    setRefresh(r => r + 1);
-  };
+  const handleChangeRole = (memberId: string, newRole: OrgRole) => { updateMember(memberId, { role: newRole }); setRefresh(r => r + 1); };
+  const handleBlock = (memberId: string) => { updateMember(memberId, { status: 'BLOCKED' }); setRefresh(r => r + 1); };
+  const handleUnblock = (memberId: string) => { updateMember(memberId, { status: 'ACTIVE' }); setRefresh(r => r + 1); };
+  const handleDelete = (memberId: string) => { deleteMember(memberId); setRefresh(r => r + 1); };
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-lg font-semibold text-gray-900">Сотрудники ({orgMembers.length})</h2>
-        <Button onClick={() => setShowInvite(true)}>
+        <h2 className="text-lg font-bold text-[#0f1729]">Сотрудники <span className="text-[#94a3b8] font-normal">({orgMembers.length})</span></h2>
+        <Button variant="gold" onClick={() => setShowInvite(true)}>
           <UserPlus className="w-4 h-4 mr-1" /> Пригласить
         </Button>
       </div>
 
       <div className="space-y-3">
-        {orgMembers.map(member => {
+        {orgMembers.map((member, i) => {
           const memberUser = getUserById(member.userId);
           if (!memberUser) return null;
           const isThisOwner = member.role === 'OWNER';
+          const gradients = ['from-sky-500 to-blue-600', 'from-amber-500 to-orange-600', 'from-violet-500 to-purple-600', 'from-emerald-500 to-teal-600', 'from-rose-500 to-pink-600'];
+          const gradient = gradients[i % gradients.length];
+
           return (
-            <Card key={member.id} className="p-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-semibold text-gray-900">{memberUser.name}</span>
-                    <Badge variant={member.status === 'ACTIVE' ? 'green' : member.status === 'BLOCKED' ? 'red' : 'yellow'}>
-                      {member.status === 'ACTIVE' ? 'Активен' : member.status === 'BLOCKED' ? 'Заблокирован' : 'Приглашён'}
-                    </Badge>
+            <div key={member.id} className={`card-premium rounded-xl p-5 animate-fade-in-up stagger-${Math.min(i + 1, 6)}`}>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center text-white font-bold shadow-sm`}>
+                    {memberUser.name.charAt(0)}
                   </div>
-                  <div className="text-sm text-gray-500">{memberUser.email}</div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-[#0f1729]">{memberUser.name}</span>
+                      <Badge variant={member.status === 'ACTIVE' ? 'green' : member.status === 'BLOCKED' ? 'red' : 'yellow'}>
+                        {member.status === 'ACTIVE' ? 'Активен' : member.status === 'BLOCKED' ? 'Заблокирован' : 'Приглашён'}
+                      </Badge>
+                    </div>
+                    <div className="text-sm text-[#94a3b8]">{memberUser.email}</div>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  {isOwner && !isThisOwner && (
-                    <Select
-                      options={Object.entries(ORG_ROLE_LABELS).map(([v, l]) => ({ value: v, label: l }))}
-                      value={member.role}
-                      onChange={e => handleChangeRole(member.id, e.target.value as OrgRole)}
-                      className="w-40"
-                    />
-                  )}
-                  {!isThisOwner && (
-                    <Badge variant="blue">
-                      <Shield className="w-3 h-3 mr-1" />
-                      {ORG_ROLE_LABELS[member.role]}
-                    </Badge>
-                  )}
-                  {isOwner && !isThisOwner && (
+                  {isThisOwner ? (
+                    <Badge variant="gold"><Shield className="w-3 h-3 mr-1" />{ORG_ROLE_LABELS[member.role]}</Badge>
+                  ) : (
                     <>
-                      {member.status === 'ACTIVE' ? (
-                        <button onClick={() => handleBlock(member.id)} className="text-sm text-orange-600 hover:text-orange-700">
-                          Заблокировать
-                        </button>
-                      ) : (
-                        <button onClick={() => handleUnblock(member.id)} className="text-sm text-green-600 hover:text-green-700">
-                          Разблокировать
-                        </button>
+                      {owner && (
+                        <Select
+                          options={Object.entries(ORG_ROLE_LABELS).map(([v, l]) => ({ value: v, label: l }))}
+                          value={member.role}
+                          onChange={e => handleChangeRole(member.id, e.target.value as OrgRole)}
+                          className="w-40"
+                        />
                       )}
-                      <button onClick={() => handleDelete(member.id)} className="text-red-500 hover:text-red-600">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {!owner && <Badge variant="blue"><Shield className="w-3 h-3 mr-1" />{ORG_ROLE_LABELS[member.role]}</Badge>}
+                      {owner && (
+                        <>
+                          {member.status === 'ACTIVE' ? (
+                            <button onClick={() => handleBlock(member.id)} className="text-xs font-medium text-amber-600 hover:text-amber-700 px-2 py-1 rounded hover:bg-amber-50 transition-colors">
+                              Заблокировать
+                            </button>
+                          ) : (
+                            <button onClick={() => handleUnblock(member.id)} className="text-xs font-medium text-emerald-600 hover:text-emerald-700 px-2 py-1 rounded hover:bg-emerald-50 transition-colors">
+                              Разблокировать
+                            </button>
+                          )}
+                          <button onClick={() => handleDelete(member.id)} className="w-8 h-8 flex items-center justify-center rounded-lg text-rose-400 hover:text-rose-600 hover:bg-rose-50 transition-all">
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </>
+                      )}
                     </>
                   )}
                 </div>
               </div>
-            </Card>
+            </div>
           );
         })}
       </div>
 
       <Modal isOpen={showInvite} onClose={() => setShowInvite(false)} title="Пригласить сотрудника">
         <form onSubmit={handleInvite} className="space-y-4">
-          <Input
-            label="Email пользователя"
-            type="email"
-            value={inviteEmail}
-            onChange={e => setInviteEmail(e.target.value)}
-            placeholder="user@example.com"
-            required
-          />
-          <Select
-            label="Роль"
-            options={Object.entries(ORG_ROLE_LABELS).map(([v, l]) => ({ value: v, label: l }))}
-            value={inviteRole}
-            onChange={e => setInviteRole(e.target.value as OrgRole)}
-          />
-          {error && <div className="text-sm text-red-600 bg-red-50 p-2 rounded">{error}</div>}
-          <div className="flex gap-3 justify-end">
+          <Input label="Email пользователя" type="email" value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="user@example.com" required />
+          <Select label="Роль" options={Object.entries(ORG_ROLE_LABELS).map(([v, l]) => ({ value: v, label: l }))} value={inviteRole} onChange={e => setInviteRole(e.target.value as OrgRole)} />
+          {error && <div className="text-sm text-rose-600 bg-rose-50 border border-rose-100 p-2.5 rounded-lg">{error}</div>}
+          <div className="flex gap-3 justify-end pt-2">
             <Button type="button" variant="secondary" onClick={() => setShowInvite(false)}>Отмена</Button>
-            <Button type="submit">Пригласить</Button>
+            <Button type="submit" variant="gold">Пригласить</Button>
           </div>
         </form>
       </Modal>

@@ -4,7 +4,7 @@ import { getCurrentUser } from '../../lib/auth';
 import { getMembersByUser, getOrgById, getRoomsByOrg, getBookingsByOrg } from '../../lib/db';
 import { canManageOrg } from '../../lib/permissions';
 import { Card, Badge } from '../../components/ui';
-import { Building, DoorOpen, Calendar, Users, Settings, LayoutDashboard } from 'lucide-react';
+import { Building, DoorOpen, Calendar, Users, Settings, LayoutDashboard, ArrowRight, TrendingUp } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 export default function OrgLayout({ children }: { children: React.ReactNode }) {
@@ -12,19 +12,17 @@ export default function OrgLayout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  if (!user) {
-    navigate('/login');
-    return null;
-  }
-
+  if (!user) { navigate('/login'); return null; }
   const members = getMembersByUser(user.id);
   if (members.length === 0) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-16 text-center">
-        <div className="text-5xl mb-4">🏢</div>
-        <h2 className="text-xl font-semibold text-gray-900 mb-2">Вы не являетесь участником организации</h2>
-        <p className="text-gray-500 mb-4">Обратитесь к администратору для приглашения</p>
-        <Link to="/dashboard" className="text-indigo-600 hover:text-indigo-700 font-medium">← Вернуться в кабинет</Link>
+      <div className="max-w-7xl mx-auto px-4 py-20 text-center animate-fade-in">
+        <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-[#f4f1ea] to-[#e8e4dc] flex items-center justify-center">
+          <Building className="w-8 h-8 text-[#94a3b8]" />
+        </div>
+        <h2 className="text-xl font-bold text-[#0f1729] mb-2">Вы не являетесь участником организации</h2>
+        <p className="text-[#64748b] mb-6">Обратитесь к администратору для приглашения</p>
+        <Link to="/dashboard" className="text-[#1e3a5f] hover:text-[#d4a853] font-semibold transition-colors">← Вернуться в кабинет</Link>
       </div>
     );
   }
@@ -32,7 +30,6 @@ export default function OrgLayout({ children }: { children: React.ReactNode }) {
   const member = members[0];
   const org = getOrgById(member.organizationId);
   if (!org) return null;
-
   const { canManage } = canManageOrg(user, org.id);
 
   const navItems = [
@@ -44,29 +41,31 @@ export default function OrgLayout({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
       {/* Org header */}
-      <div className="flex items-center gap-3 mb-6">
-        <div className="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center">
-          <Building className="w-5 h-5 text-indigo-600" />
+      <div className="flex items-center gap-4 mb-8 animate-fade-in-up">
+        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#0f1729] to-[#1e3a5f] flex items-center justify-center shadow-lg shadow-[#0f1729]/10">
+          <Building className="w-6 h-6 text-[#d4a853]" />
         </div>
         <div>
-          <h1 className="text-xl font-bold text-gray-900">{org.name}</h1>
-          <p className="text-sm text-gray-500">Кабинет организации</p>
+          <h1 className="text-2xl font-bold text-[#0f1729]">{org.name}</h1>
+          <p className="text-sm text-[#94a3b8]">Кабинет организации</p>
         </div>
       </div>
 
       {/* Navigation */}
-      <nav className="flex gap-1 mb-8 overflow-x-auto pb-2 border-b border-gray-200">
+      <nav className="flex gap-1 mb-8 overflow-x-auto pb-1 animate-fade-in-up stagger-2">
         {navItems.map(item => {
-          const isActive = item.exact ? location.pathname === item.to : location.pathname.startsWith(item.to);
+          const isActive = item.exact ? location.pathname === item.to : location.pathname.startsWith(item.to) && location.pathname !== '/org';
           return (
             <Link
               key={item.to}
               to={item.to}
               className={cn(
-                'flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-t-lg whitespace-nowrap transition-colors',
-                isActive ? 'text-indigo-600 border-b-2 border-indigo-600 bg-indigo-50' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                'flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg whitespace-nowrap transition-all duration-300',
+                isActive
+                  ? 'bg-gradient-to-r from-[#0f1729] to-[#1e3a5f] text-white shadow-md shadow-[#0f1729]/10'
+                  : 'text-[#64748b] hover:text-[#0f1729] hover:bg-[#f4f1ea]'
               )}
             >
               <item.icon className="w-4 h-4" />
@@ -76,7 +75,7 @@ export default function OrgLayout({ children }: { children: React.ReactNode }) {
         })}
       </nav>
 
-      {children}
+      <div className="animate-fade-in-up stagger-3">{children}</div>
     </div>
   );
 }
@@ -91,64 +90,65 @@ export function OrgDashboard() {
 
   const rooms = getRoomsByOrg(org.id);
   const bookings = getBookingsByOrg(org.id);
-  const activeRooms = rooms.filter(r => r.status === 'ACTIVE');
-  const pendingBookings = bookings.filter(b => b.status === 'PENDING');
-  const awaitingPayment = bookings.filter(b => b.status === 'AWAITING_PAYMENT');
+  const activeRooms = rooms.filter((r: any) => r.status === 'ACTIVE');
+  const pendingBookings = bookings.filter((b: any) => b.status === 'PENDING');
+  const awaitingPayment = bookings.filter((b: any) => b.status === 'AWAITING_PAYMENT');
 
   const stats = [
-    { label: 'Всего помещений', value: rooms.length, icon: DoorOpen, color: 'blue' },
-    { label: 'Активных', value: activeRooms.length, icon: DoorOpen, color: 'green' },
-    { label: 'Всего бронирований', value: bookings.length, icon: Calendar, color: 'purple' },
-    { label: 'Ожидают подтверждения', value: pendingBookings.length, icon: Calendar, color: 'yellow' },
-    { label: 'Ожидают оплату', value: awaitingPayment.length, icon: Calendar, color: 'orange' },
+    { label: 'Всего помещений', value: rooms.length, icon: DoorOpen, gradient: 'from-sky-500 to-blue-600', bg: 'from-sky-50 to-blue-50' },
+    { label: 'Активных', value: activeRooms.length, icon: DoorOpen, gradient: 'from-emerald-500 to-teal-600', bg: 'from-emerald-50 to-teal-50' },
+    { label: 'Бронирований', value: bookings.length, icon: Calendar, gradient: 'from-violet-500 to-purple-600', bg: 'from-violet-50 to-purple-50' },
+    { label: 'Ожидают подтверждения', value: pendingBookings.length, icon: TrendingUp, gradient: 'from-amber-500 to-orange-600', bg: 'from-amber-50 to-orange-50' },
+    { label: 'Ожидают оплату', value: awaitingPayment.length, icon: Calendar, gradient: 'from-rose-500 to-red-600', bg: 'from-rose-50 to-red-50' },
   ];
-
-  const colorMap: Record<string, string> = {
-    blue: 'bg-blue-100 text-blue-600',
-    green: 'bg-green-100 text-green-600',
-    purple: 'bg-purple-100 text-purple-600',
-    yellow: 'bg-yellow-100 text-yellow-600',
-    orange: 'bg-orange-100 text-orange-600',
-  };
 
   return (
     <div>
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
-        {stats.map(stat => (
-          <Card key={stat.label} className="p-4">
-            <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center mb-2', colorMap[stat.color])}>
-              <stat.icon className="w-4 h-4" />
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-10">
+        {stats.map((stat, i) => (
+          <div key={stat.label} className={`card-premium rounded-xl p-4 animate-fade-in-up stagger-${i + 1}`}>
+            <div className={`w-9 h-9 rounded-lg bg-gradient-to-br ${stat.gradient} flex items-center justify-center mb-3 shadow-sm`}>
+              <stat.icon className="w-4 h-4 text-white" />
             </div>
-            <div className="text-2xl font-bold text-gray-900">{stat.value}</div>
-            <div className="text-xs text-gray-500">{stat.label}</div>
-          </Card>
+            <div className="text-2xl font-bold text-[#0f1729]">{stat.value}</div>
+            <div className="text-[11px] text-[#94a3b8] font-medium mt-0.5">{stat.label}</div>
+          </div>
         ))}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card className="p-4">
-          <h3 className="font-semibold text-gray-900 mb-3">Быстрые действия</h3>
-          <div className="space-y-2">
-            <Link to="/org/rooms" className="block p-3 rounded-lg hover:bg-gray-50 text-sm text-gray-700">📋 Управление помещениями</Link>
-            <Link to="/org/bookings" className="block p-3 rounded-lg hover:bg-gray-50 text-sm text-gray-700">📅 Управление бронированиями</Link>
-            <Link to="/org/employees" className="block p-3 rounded-lg hover:bg-gray-50 text-sm text-gray-700">👥 Управление сотрудниками</Link>
+        <Card className="p-6" premium>
+          <div className="accent-line mb-3" />
+          <h3 className="font-bold text-[#0f1729] mb-4">Быстрые действия</h3>
+          <div className="space-y-1">
+            {[
+              { to: '/org/rooms', icon: '📋', label: 'Управление помещениями' },
+              { to: '/org/bookings', icon: '📅', label: 'Управление бронированиями' },
+              { to: '/org/employees', icon: '👥', label: 'Управление сотрудниками' },
+            ].map(item => (
+              <Link key={item.to} to={item.to} className="flex items-center gap-3 p-3 rounded-lg hover:bg-[#faf8f3] transition-all group">
+                <span className="text-lg">{item.icon}</span>
+                <span className="text-sm font-medium text-[#475569] group-hover:text-[#0f1729] transition-colors">{item.label}</span>
+                <ArrowRight className="w-4 h-4 text-[#cbd5e1] group-hover:text-[#d4a853] ml-auto transition-all group-hover:translate-x-0.5" />
+              </Link>
+            ))}
           </div>
         </Card>
-        <Card className="p-4">
-          <h3 className="font-semibold text-gray-900 mb-3">Последние бронирования</h3>
-          {bookings.slice(0, 5).map(b => {
-            const room = rooms.find(r => r.id === b.roomId);
+        <Card className="p-6" premium>
+          <div className="accent-line mb-3" />
+          <h3 className="font-bold text-[#0f1729] mb-4">Последние бронирования</h3>
+          {bookings.slice(0, 5).map((b: any) => {
+            const room = rooms.find((r: any) => r.id === b.roomId);
             return (
-              <Link key={b.id} to={`/org/bookings/${b.id}`} className="block p-2 rounded-lg hover:bg-gray-50 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-900">{room?.name}</span>
-                  <Badge variant={b.status === 'PENDING' ? 'yellow' : b.status === 'PAID' ? 'green' : 'gray'}>
-                    {b.status === 'PENDING' ? 'Новая' : b.status}
-                  </Badge>
-                </div>
+              <Link key={b.id} to={`/org/bookings/${b.id}`} className="flex items-center justify-between p-2.5 rounded-lg hover:bg-[#faf8f3] transition-all group">
+                <span className="text-sm font-medium text-[#475569] group-hover:text-[#0f1729] transition-colors">{room?.name}</span>
+                <Badge variant={b.status === 'PENDING' ? 'yellow' : b.status === 'PAID' ? 'green' : b.status === 'AWAITING_PAYMENT' ? 'orange' : 'gray'}>
+                  {b.status === 'PENDING' ? 'Новая' : b.status === 'AWAITING_PAYMENT' ? 'Оплата' : b.status}
+                </Badge>
               </Link>
             );
           })}
+          {bookings.length === 0 && <p className="text-sm text-[#94a3b8]">Нет бронирований</p>}
         </Card>
       </div>
     </div>

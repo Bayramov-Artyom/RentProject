@@ -2,24 +2,25 @@ import React from 'react';
 import { cn } from '../../lib/utils';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'outline';
+  variant?: 'primary' | 'gold' | 'secondary' | 'danger' | 'ghost' | 'outline';
   size?: 'sm' | 'md' | 'lg';
   children: React.ReactNode;
 }
 
 export function Button({ variant = 'primary', size = 'md', className, children, ...props }: ButtonProps) {
-  const base = 'inline-flex items-center justify-center font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed';
+  const base = 'inline-flex items-center justify-center font-medium rounded-lg transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed relative overflow-hidden';
   const variants = {
-    primary: 'bg-indigo-600 text-white hover:bg-indigo-700 focus:ring-indigo-500',
-    secondary: 'bg-gray-100 text-gray-700 hover:bg-gray-200 focus:ring-gray-500',
-    danger: 'bg-red-600 text-white hover:bg-red-700 focus:ring-red-500',
-    ghost: 'text-gray-600 hover:bg-gray-100 focus:ring-gray-500',
-    outline: 'border border-gray-300 text-gray-700 hover:bg-gray-50 focus:ring-indigo-500',
+    primary: 'btn-premium focus:ring-[#1e3a5f]',
+    gold: 'btn-gold focus:ring-[#d4a853]',
+    secondary: 'bg-[#f4f1ea] text-[#1e293b] hover:bg-[#e8e4dc] focus:ring-[#d4a853] border border-[#e2ddd4]',
+    danger: 'bg-gradient-to-br from-red-600 to-red-700 text-white hover:from-red-700 hover:to-red-800 focus:ring-red-500 hover:shadow-lg hover:shadow-red-500/20',
+    ghost: 'text-[#64748b] hover:bg-[#f4f1ea] hover:text-[#0f1729] focus:ring-[#d4a853]',
+    outline: 'border-[1.5px] border-[#e2ddd4] text-[#1e293b] hover:border-[#d4a853] hover:bg-[#faf8f3] focus:ring-[#d4a853] transition-all duration-300',
   };
   const sizes = {
-    sm: 'px-3 py-1.5 text-sm',
-    md: 'px-4 py-2 text-sm',
-    lg: 'px-6 py-3 text-base',
+    sm: 'px-3.5 py-1.5 text-xs',
+    md: 'px-5 py-2.5 text-sm',
+    lg: 'px-7 py-3 text-sm',
   };
   return (
     <button className={cn(base, variants[variant], sizes[size], className)} {...props}>
@@ -36,17 +37,17 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 export function Input({ label, error, className, id, ...props }: InputProps) {
   return (
     <div className="w-full">
-      {label && <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-1">{label}</label>}
+      {label && <label htmlFor={id} className="block text-xs font-semibold uppercase tracking-wider text-[#64748b] mb-1.5">{label}</label>}
       <input
         id={id}
         className={cn(
-          'w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500',
-          error ? 'border-red-300' : 'border-gray-300',
+          'input-premium w-full px-4 py-2.5 rounded-lg text-sm',
+          error ? 'border-red-300 focus:border-red-400 focus:ring-red-100' : '',
           className
         )}
         {...props}
       />
-      {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-1.5 text-xs text-red-600 font-medium">{error}</p>}
     </div>
   );
 }
@@ -59,17 +60,17 @@ interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement
 export function Textarea({ label, error, className, id, ...props }: TextareaProps) {
   return (
     <div className="w-full">
-      {label && <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-1">{label}</label>}
+      {label && <label htmlFor={id} className="block text-xs font-semibold uppercase tracking-wider text-[#64748b] mb-1.5">{label}</label>}
       <textarea
         id={id}
         className={cn(
-          'w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-none',
-          error ? 'border-red-300' : 'border-gray-300',
+          'input-premium w-full px-4 py-2.5 rounded-lg text-sm resize-none',
+          error ? 'border-red-300' : '',
           className
         )}
         {...props}
       />
-      {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-1.5 text-xs text-red-600 font-medium">{error}</p>}
     </div>
   );
 }
@@ -83,41 +84,50 @@ interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
 export function Select({ label, error, options, className, id, ...props }: SelectProps) {
   return (
     <div className="w-full">
-      {label && <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-1">{label}</label>}
+      {label && <label htmlFor={id} className="block text-xs font-semibold uppercase tracking-wider text-[#64748b] mb-1.5">{label}</label>}
       <select
         id={id}
         className={cn(
-          'w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white',
-          error ? 'border-red-300' : 'border-gray-300',
+          'input-premium w-full px-4 py-2.5 rounded-lg text-sm bg-white cursor-pointer appearance-none',
+          'bg-[url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'12\' viewBox=\'0 0 12 12\'%3E%3Cpath fill=\'%2364748b\' d=\'M6 8L1 3h10z\'/%3E%3C/svg%3E")] bg-[length:12px] bg-[right_12px_center] bg-no-repeat pr-10',
+          error ? 'border-red-300' : '',
           className
         )}
         {...props}
       >
         {options.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
       </select>
-      {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-1.5 text-xs text-red-600 font-medium">{error}</p>}
     </div>
   );
 }
 
 interface BadgeProps {
   children: React.ReactNode;
-  variant?: 'yellow' | 'blue' | 'green' | 'red' | 'orange' | 'gray' | 'purple';
+  variant?: 'yellow' | 'blue' | 'green' | 'red' | 'orange' | 'gray' | 'purple' | 'gold' | 'navy';
   className?: string;
+  pulse?: boolean;
 }
 
-export function Badge({ children, variant = 'gray', className }: BadgeProps) {
+export function Badge({ children, variant = 'gray', className, pulse }: BadgeProps) {
   const variants = {
-    yellow: 'bg-yellow-100 text-yellow-800',
-    blue: 'bg-blue-100 text-blue-800',
-    green: 'bg-green-100 text-green-800',
-    red: 'bg-red-100 text-red-800',
-    orange: 'bg-orange-100 text-orange-800',
-    gray: 'bg-gray-100 text-gray-800',
-    purple: 'bg-purple-100 text-purple-800',
+    yellow: 'bg-amber-50 text-amber-800 border-amber-200',
+    blue: 'bg-sky-50 text-sky-800 border-sky-200',
+    green: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    red: 'bg-rose-50 text-rose-800 border-rose-200',
+    orange: 'bg-orange-50 text-orange-800 border-orange-200',
+    gray: 'bg-slate-50 text-slate-700 border-slate-200',
+    purple: 'bg-violet-50 text-violet-800 border-violet-200',
+    gold: 'bg-gradient-to-r from-amber-50 to-yellow-50 text-amber-900 border-amber-300',
+    navy: 'bg-gradient-to-r from-slate-800 to-slate-700 text-white border-slate-600',
   };
   return (
-    <span className={cn('inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium', variants[variant], className)}>
+    <span className={cn(
+      'inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-semibold border tracking-wide',
+      variants[variant],
+      pulse && 'badge-pulse',
+      className
+    )}>
       {children}
     </span>
   );
@@ -127,12 +137,18 @@ interface CardProps {
   children: React.ReactNode;
   className?: string;
   onClick?: () => void;
+  premium?: boolean;
 }
 
-export function Card({ children, className, onClick }: CardProps) {
+export function Card({ children, className, onClick, premium }: CardProps) {
   return (
     <div
-      className={cn('bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden', onClick && 'cursor-pointer hover:shadow-md transition-shadow', className)}
+      className={cn(
+        'rounded-xl overflow-hidden',
+        premium ? 'card-premium' : 'bg-white border border-[#e8e4dc] shadow-sm',
+        onClick && 'cursor-pointer',
+        className
+      )}
       onClick={onClick}
     >
       {children}
@@ -150,14 +166,19 @@ interface ModalProps {
 export function Modal({ isOpen, onClose, title, children }: ModalProps) {
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="fixed inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative bg-white rounded-xl shadow-xl max-w-lg w-full mx-4 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-4 border-b">
-          <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fade-in">
+      <div className="fixed inset-0 bg-[#0f1729]/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto animate-scale-in border border-[#e8e4dc]">
+        <div className="flex items-center justify-between p-5 border-b border-[#f4f1ea]">
+          <div>
+            <div className="accent-line mb-2" />
+            <h3 className="text-lg font-bold text-[#0f1729]">{title}</h3>
+          </div>
+          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-lg text-[#64748b] hover:bg-[#f4f1ea] hover:text-[#0f1729] transition-all">
+            <span className="text-xl leading-none">&times;</span>
+          </button>
         </div>
-        <div className="p-4">{children}</div>
+        <div className="p-5">{children}</div>
       </div>
     </div>
   );

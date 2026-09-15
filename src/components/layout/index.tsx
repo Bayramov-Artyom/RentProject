@@ -6,10 +6,17 @@ import { Building2, Menu, X, User, LogOut } from 'lucide-react';
 
 export function Header() {
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [scrolled, setScrolled] = React.useState(false);
   const user = getCurrentUser();
   const navigate = useNavigate();
   const members = user ? getMembersByUser(user.id) : [];
   const org = members.length > 0 ? getOrgById(members[0].organizationId) : null;
+
+  React.useEffect(() => {
+    const handleScroll = () => setScrolled(window.scrollY > 10);
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   const handleLogout = () => {
     logout();
@@ -18,60 +25,86 @@ export function Header() {
   };
 
   return (
-    <header className="bg-white border-b border-gray-200 sticky top-0 z-40">
+    <header className={`sticky top-0 z-40 transition-all duration-500 ${scrolled ? 'glass shadow-lg shadow-[#0f1729]/5' : 'bg-white/80 backdrop-blur-md border-b border-[#e8e4dc]/50'}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          <div className="flex items-center gap-8">
-            <Link to="/" className="flex items-center gap-2">
-              <Building2 className="w-7 h-7 text-indigo-600" />
-              <span className="text-xl font-bold text-gray-900">АрендаПро</span>
+        <div className="flex items-center justify-between h-[72px]">
+          <div className="flex items-center gap-10">
+            <Link to="/" className="flex items-center gap-2.5 group">
+              <div className="relative">
+                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#0f1729] to-[#1e3a5f] flex items-center justify-center shadow-md shadow-[#0f1729]/20 group-hover:shadow-lg group-hover:shadow-[#d4a853]/20 transition-all duration-300">
+                  <Building2 className="w-5 h-5 text-[#d4a853]" />
+                </div>
+                <div className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#d4a853] opacity-0 group-hover:opacity-100 transition-opacity" />
+              </div>
+              <div className="flex flex-col">
+                <span className="text-lg font-bold text-[#0f1729] leading-none tracking-tight">АрендаПро</span>
+                <span className="text-[9px] uppercase tracking-[0.2em] text-[#d4a853] font-semibold">premium spaces</span>
+              </div>
             </Link>
-            <nav className="hidden md:flex items-center gap-6">
-              <Link to="/" className="text-sm font-medium text-gray-600 hover:text-indigo-600">Каталог</Link>
-              {user && <Link to="/dashboard" className="text-sm font-medium text-gray-600 hover:text-indigo-600">Мои брони</Link>}
-              {org && <Link to="/org" className="text-sm font-medium text-gray-600 hover:text-indigo-600">Кабинет организации</Link>}
+            <nav className="hidden md:flex items-center gap-1">
+              <Link to="/" className="relative px-4 py-2 text-sm font-medium text-[#475569] hover:text-[#0f1729] transition-colors group">
+                Каталог
+                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-0 h-0.5 bg-[#d4a853] group-hover:w-4 transition-all duration-300 rounded-full" />
+              </Link>
+              {user && (
+                <Link to="/dashboard" className="relative px-4 py-2 text-sm font-medium text-[#475569] hover:text-[#0f1729] transition-colors group">
+                  Мои брони
+                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-0 h-0.5 bg-[#d4a853] group-hover:w-4 transition-all duration-300 rounded-full" />
+                </Link>
+              )}
+              {org && (
+                <Link to="/org" className="relative px-4 py-2 text-sm font-medium text-[#475569] hover:text-[#0f1729] transition-colors group">
+                  Организация
+                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-0 h-0.5 bg-[#d4a853] group-hover:w-4 transition-all duration-300 rounded-full" />
+                </Link>
+              )}
             </nav>
           </div>
-          <div className="hidden md:flex items-center gap-4">
+          <div className="hidden md:flex items-center gap-3">
             {user ? (
               <div className="flex items-center gap-3">
-                <Link to="/dashboard" className="flex items-center gap-2 text-sm text-gray-700 hover:text-indigo-600">
-                  <User className="w-4 h-4" />
-                  {user.name}
+                <Link to="/dashboard" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg hover:bg-[#f4f1ea] transition-colors group">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#1e3a5f] to-[#0f1729] flex items-center justify-center text-white text-xs font-bold">
+                    {user.name.charAt(0)}
+                  </div>
+                  <span className="text-sm font-medium text-[#1e293b] group-hover:text-[#0f1729]">{user.name.split(' ')[0]}</span>
                 </Link>
-                <button onClick={handleLogout} className="flex items-center gap-1 text-sm text-gray-500 hover:text-red-600">
+                <button onClick={handleLogout} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-[#64748b] hover:text-red-600 hover:bg-red-50 transition-all">
                   <LogOut className="w-4 h-4" />
-                  Выйти
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-3">
-                <Link to="/login" className="text-sm font-medium text-gray-600 hover:text-indigo-600">Войти</Link>
-                <Link to="/register" className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700">Регистрация</Link>
+              <div className="flex items-center gap-2">
+                <Link to="/login" className="px-4 py-2 text-sm font-medium text-[#475569] hover:text-[#0f1729] transition-colors">Войти</Link>
+                <Link to="/register" className="btn-gold px-5 py-2 rounded-lg text-sm">Регистрация</Link>
               </div>
             )}
           </div>
-          <button className="md:hidden" onClick={() => setMobileOpen(!mobileOpen)}>
-            {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          <button className="md:hidden p-2 rounded-lg hover:bg-[#f4f1ea] transition-colors" onClick={() => setMobileOpen(!mobileOpen)}>
+            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
       </div>
       {mobileOpen && (
-        <div className="md:hidden border-t bg-white px-4 py-3 space-y-2">
-          <Link to="/" className="block py-2 text-sm text-gray-700" onClick={() => setMobileOpen(false)}>Каталог</Link>
-          {user && <Link to="/dashboard" className="block py-2 text-sm text-gray-700" onClick={() => setMobileOpen(false)}>Мои брони</Link>}
-          {org && <Link to="/org" className="block py-2 text-sm text-gray-700" onClick={() => setMobileOpen(false)}>Кабинет организации</Link>}
-          {user ? (
-            <>
-              <div className="py-2 text-sm text-gray-500">{user.name}</div>
-              <button onClick={() => { handleLogout(); setMobileOpen(false); }} className="block py-2 text-sm text-red-600">Выйти</button>
-            </>
-          ) : (
-            <>
-              <Link to="/login" className="block py-2 text-sm text-indigo-600" onClick={() => setMobileOpen(false)}>Войти</Link>
-              <Link to="/register" className="block py-2 text-sm text-indigo-600" onClick={() => setMobileOpen(false)}>Регистрация</Link>
-            </>
-          )}
+        <div className="md:hidden border-t border-[#e8e4dc] bg-white animate-fade-in-down">
+          <div className="px-4 py-4 space-y-1">
+            <Link to="/" className="block px-4 py-2.5 rounded-lg text-sm font-medium text-[#1e293b] hover:bg-[#f4f1ea]" onClick={() => setMobileOpen(false)}>Каталог</Link>
+            {user && <Link to="/dashboard" className="block px-4 py-2.5 rounded-lg text-sm font-medium text-[#1e293b] hover:bg-[#f4f1ea]" onClick={() => setMobileOpen(false)}>Мои брони</Link>}
+            {org && <Link to="/org" className="block px-4 py-2.5 rounded-lg text-sm font-medium text-[#1e293b] hover:bg-[#f4f1ea]" onClick={() => setMobileOpen(false)}>Организация</Link>}
+            <div className="pt-2 border-t border-[#f4f1ea]">
+              {user ? (
+                <>
+                  <div className="px-4 py-2 text-xs text-[#64748b]">{user.email}</div>
+                  <button onClick={() => { handleLogout(); setMobileOpen(false); }} className="block w-full text-left px-4 py-2.5 rounded-lg text-sm text-red-600 hover:bg-red-50">Выйти</button>
+                </>
+              ) : (
+                <>
+                  <Link to="/login" className="block px-4 py-2.5 rounded-lg text-sm font-medium text-[#1e3a5f] hover:bg-[#f4f1ea]" onClick={() => setMobileOpen(false)}>Войти</Link>
+                  <Link to="/register" className="block px-4 py-2.5 rounded-lg text-sm font-medium text-[#d4a853] hover:bg-amber-50" onClick={() => setMobileOpen(false)}>Регистрация</Link>
+                </>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </header>
@@ -80,14 +113,23 @@ export function Header() {
 
 export function Footer() {
   return (
-    <footer className="bg-gray-50 border-t border-gray-200 mt-auto">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Building2 className="w-5 h-5 text-indigo-600" />
-            <span className="font-semibold text-gray-900">АрендаПро</span>
+    <footer className="bg-[#0f1729] text-white mt-auto relative overflow-hidden">
+      <div className="absolute inset-0 opacity-5">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-[#d4a853] rounded-full blur-3xl" />
+        <div className="absolute bottom-0 left-0 w-64 h-64 bg-[#1e3a5f] rounded-full blur-3xl" />
+      </div>
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#d4a853] to-[#c49a3c] flex items-center justify-center">
+              <Building2 className="w-5 h-5 text-[#0f1729]" />
+            </div>
+            <div>
+              <div className="font-bold text-lg">АрендаПро</div>
+              <div className="text-[10px] uppercase tracking-[0.2em] text-[#d4a853]">premium spaces</div>
+            </div>
           </div>
-          <p className="text-sm text-gray-500">© 2024 АрендаПро. Сервис аренды помещений для бизнеса.</p>
+          <p className="text-sm text-white/50">© 2024 АрендаПро. Сервис аренды премиальных помещений для бизнеса.</p>
         </div>
       </div>
     </footer>
