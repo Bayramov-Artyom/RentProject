@@ -15,6 +15,11 @@ export function formatDateShort(dateStr: string): string {
   return format(new Date(dateStr), 'dd.MM.yyyy', { locale: ru });
 }
 
+// Локальная дата в формате YYYY-MM-DD для <input type="date">; toISOString сдвигает дату в UTC.
+export function toDateInputValue(date: Date): string {
+  return format(date, 'yyyy-MM-dd');
+}
+
 export function formatTime(dateStr: string): string {
   return format(new Date(dateStr), 'HH:mm');
 }

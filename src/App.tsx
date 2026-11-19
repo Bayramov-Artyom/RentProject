@@ -16,6 +16,7 @@ import OrgBookingsPage from './pages/org/OrgBookingsPage';
 import OrgEmployeesPage from './pages/org/OrgEmployeesPage';
 import OrgSettingsPage from './pages/org/OrgSettingsPage';
 import OrgBookingDetailPage from './pages/org/OrgBookingDetailPage';
+import CreateOrgPage from './pages/org/CreateOrgPage';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   if (!isAuthenticated()) {
@@ -33,7 +34,7 @@ function App() {
 
   return (
     <HashRouter>
-      <div className="min-h-screen flex flex-col bg-gray-50">
+      <div className="min-h-screen flex flex-col bg-[var(--page-bg)] text-[var(--page-fg)] transition-colors duration-300">
         <Header />
         <main className="flex-1">
           <Routes>
@@ -42,6 +43,7 @@ function App() {
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/rooms/:slug" element={<RoomDetailPage />} />
             <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+            <Route path="/org/new" element={<ProtectedRoute><CreateOrgPage /></ProtectedRoute>} />
             <Route path="/org" element={<ProtectedRoute><OrgLayout><OrgDashboard /></OrgLayout></ProtectedRoute>} />
             <Route path="/org/rooms" element={<ProtectedRoute><OrgLayout><OrgRoomsPage /></OrgLayout></ProtectedRoute>} />
             <Route path="/org/bookings" element={<ProtectedRoute><OrgLayout><OrgBookingsPage /></OrgLayout></ProtectedRoute>} />

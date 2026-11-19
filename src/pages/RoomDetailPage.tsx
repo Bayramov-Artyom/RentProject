@@ -2,13 +2,16 @@ import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getRoomBySlug } from '../lib/db';
 import { getCurrentUser } from '../lib/auth';
-import { canViewRoom, canCreateBooking, getUserOrg } from '../lib/permissions';
+import { canViewRoom, canCreateBooking } from '../lib/permissions';
 import { createNewBooking } from '../lib/booking';
 import { AvailabilityCalendar } from '../components/rooms/AvailabilityCalendar';
+import { RoomReviews } from '../components/rooms/RoomReviews';
+import { StarRating } from '../components/rooms/StarRating';
 import { BookingForm } from '../components/bookings/BookingForm';
 import { Badge } from '../components/ui';
 import { ROOM_TYPE_LABELS, RENT_TYPE_LABELS, VISIBILITY_LABELS } from '../types';
-import { formatPrice } from '../lib/utils';
+import { getRoomRating } from '../lib/reviews';
+import { formatPrice, toDateInputValue } from '../lib/utils';
 import { MapPin, Users, Maximize, Clock, Shield, ArrowLeft, CheckCircle2 } from 'lucide-react';
 
 export default function RoomDetailPage() {
@@ -17,6 +20,21 @@ export default function RoomDetailPage() {
   const user = getCurrentUser();
   const [submitting, setSubmitting] = React.useState(false);
   const [success, setSuccess] = React.useState(false);
+  const [bookingError, setBookingError] = React.useState('');
+  const [startDate, setStartDate] = React.useState(() => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    return toDateInputValue(tomorrow);
+  });
+  const bookingPanelRef = React.useRef<HTMLDivElement>(null);
+
+  const handleSelectDate = (date: string) => {
+    setStartDate(date);
+    // На узких экранах панель бронирования находится под календарём.
+    if (window.innerWidth < 1024) {
+      bookingPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   const room = slug ? getRoomBySlug(slug) : undefined;
 
@@ -60,19 +78,20 @@ export default function RoomDetailPage() {
     : room.pricePerMonth || 0;
 
   const priceUnit = room.rentType === 'HOURLY' ? '/час' : room.rentType === 'DAILY' ? '/день' : room.rentType === 'WEEKLY' ? '/неделю' : '/месяц';
+  const roomRating = getRoomRating(room.id);
 
   const handleBooking = (data: { startsAt: string; endsAt: Date; comment: string; totalPrice: number }) => {
     if (!user) { navigate('/login'); return; }
     setSubmitting(true);
-    const userOrg = getUserOrg(user.id);
-    const orgId = userOrg ? userOrg.organizationId : room.organizationId;
+    setBookingError('');
     setTimeout(() => {
       const result = createNewBooking({
-        roomId: room.id, userId: user.id, organizationId: orgId,
+        roomId: room.id, userId: user.id,
         startsAt: data.startsAt, endsAt: data.endsAt.toISOString(),
         comment: data.comment, totalPrice: data.totalPrice,
       });
       if (result.success) setSuccess(true);
+      else setBookingError(result.error || 'Не удалось отправить заявку');
       setSubmitting(false);
     }, 500);
   };
@@ -126,6 +145,14 @@ export default function RoomDetailPage() {
                   {room.visibility === 'EMPLOYEES_ONLY' && <Badge variant="purple">{VISIBILITY_LABELS[room.visibility]}</Badge>}
                 </div>
                 <h1 className="text-3xl md:text-4xl font-bold text-[#0f1729] leading-tight">{room.name}</h1>
+                {roomRating.count > 0 && (
+                  <div className="mt-2">
+                    <StarRating value={roomRating.average} size="sm" showValue />
+                    <span className="text-xs text-[#94a3b8] ml-2">
+                      ({roomRating.count} {roomRating.count === 1 ? 'отзыв' : roomRating.count < 5 ? 'отзыва' : 'отзывов'})
+                    </span>
+                  </div>
+                )}
               </div>
               <div className="text-right flex-shrink-0">
                 <div className="text-3xl font-bold text-[#0f1729]">
@@ -168,15 +195,32 @@ export default function RoomDetailPage() {
           <div>
             <div className="accent-line mb-3" />
             <h3 className="text-lg font-bold text-[#0f1729] mb-4">Календарь доступности</h3>
-            <AvailabilityCalendar roomId={room.id} />
+            <AvailabilityCalendar
+              roomId={room.id}
+              selectedDate={startDate}
+              onSelectDate={canCreateBooking(user, room) ? handleSelectDate : undefined}
+            />
+          </div>
+
+          <div className="mt-10">
+            <RoomReviews roomId={room.id} user={user} />
           </div>
         </div>
 
         {/* Sidebar */}
         <div className="lg:col-span-1">
-          <div className="sticky top-24 animate-slide-in-right">
+          <div ref={bookingPanelRef} className="sticky top-24 scroll-mt-24 animate-slide-in-right">
             {canCreateBooking(user, room) ? (
-              <BookingForm room={room} onSubmit={handleBooking} loading={submitting} />
+              <>
+                {bookingError && (
+                  <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-lg text-sm mb-4">{bookingError}</div>
+                )}
+                <BookingForm room={room} startDate={startDate} onStartDateChange={setStartDate} onSubmit={handleBooking} loading={submitting} />
+              </>
+            ) : user && room.status !== 'ACTIVE' ? (
+              <div className="bg-white rounded-2xl border border-[#e8e4dc] p-6 text-sm text-[#475569]">
+                Помещение сейчас неактивно и недоступно для бронирования
+              </div>
             ) : user ? (
               <div className="bg-gradient-to-br from-violet-50 to-purple-50 border border-violet-200 rounded-2xl p-6">
                 <Shield className="w-8 h-8 text-violet-600 mb-3" />

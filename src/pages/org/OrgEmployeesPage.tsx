@@ -1,7 +1,8 @@
 import React from 'react';
 import { getCurrentUser } from '../../lib/auth';
-import { getMembersByUser, getOrgById, getMembersByOrg, getUserById, createMember, updateMember, deleteMember, getUserByEmail } from '../../lib/db';
+import { getOrgById, getMembersByOrg, getUserById, createMember, updateMember, deleteMember, getUserByEmail } from '../../lib/db';
 import { isOrgOwner, canManageOrg } from '../../lib/permissions';
+import { getCurrentMembership } from '../../lib/org';
 import { Card, Badge, Button, Input, Select, Modal } from '../../components/ui';
 import { ORG_ROLE_LABELS } from '../../types';
 import type { OrgRole } from '../../types';
@@ -16,8 +17,8 @@ export default function OrgEmployeesPage() {
   const [, setRefresh] = React.useState(0);
 
   if (!user) return null;
-  const members = getMembersByUser(user.id);
-  const org = getOrgById(members[0].organizationId);
+  const member = getCurrentMembership(user.id);
+  const org = member ? getOrgById(member.organizationId) : undefined;
   if (!org) return null;
   const { canManage } = canManageOrg(user, org.id);
   const owner = isOrgOwner(user, org.id);

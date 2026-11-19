@@ -2,8 +2,9 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import type { Room } from '../../types';
 import { ROOM_TYPE_LABELS } from '../../types';
+import { getRoomRating } from '../../lib/reviews';
 import { cn } from '../../lib/utils';
-import { MapPin, Users, Maximize, ArrowUpRight } from 'lucide-react';
+import { MapPin, Users, Maximize, ArrowUpRight, Star } from 'lucide-react';
 
 interface RoomCardProps {
   room: Room;
@@ -17,6 +18,7 @@ export function RoomCard({ room }: RoomCardProps) {
     : room.pricePerMonth || 0;
 
   const priceUnit = room.rentType === 'HOURLY' ? '/час' : room.rentType === 'DAILY' ? '/день' : room.rentType === 'WEEKLY' ? '/нед' : '/мес';
+  const rating = getRoomRating(room.id);
 
   return (
     <Link to={`/rooms/${room.slug}`} className="group block">
@@ -88,6 +90,13 @@ export function RoomCard({ room }: RoomCardProps) {
               <div className="flex items-center gap-1.5 text-[#475569]">
                 <Maximize className="w-3.5 h-3.5 text-[#94a3b8]" />
                 <span className="text-xs font-medium">{room.area} м²</span>
+              </div>
+            )}
+            {rating.count > 0 && (
+              <div className="flex items-center gap-1 text-[#475569] ml-auto">
+                <Star className="w-3.5 h-3.5 text-[#d4a853] fill-[#d4a853]" />
+                <span className="text-xs font-bold text-[#0f1729]">{rating.average.toFixed(1)}</span>
+                <span className="text-[10px] text-[#94a3b8]">({rating.count})</span>
               </div>
             )}
           </div>

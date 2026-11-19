@@ -1,9 +1,11 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getCurrentUser } from '../lib/auth';
-import { getBookingsByUser, getRoomById, getOrgById, getMembersByUser, getNotificationsByUser, markNotificationRead, updateBooking } from '../lib/db';
+import { getBookingsByUser, getRoomById, getOrgById, getMembersByUser, getNotificationsByUser, markNotificationRead } from '../lib/db';
+import { cancelBookingByUser, USER_CANCELLABLE_STATUSES } from '../lib/booking';
+import { setCurrentOrg } from '../lib/org';
 import { Badge, Button, Card, Modal } from '../components/ui';
-import { BOOKING_STATUS_LABELS } from '../types';
+import { BOOKING_STATUS_LABELS, ORG_ROLE_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from '../types';
 import type { BookingStatus } from '../types';
 import { formatDate, formatPrice } from '../lib/utils';
 import { Calendar, Clock, Building, Bell, Plus, ArrowRight } from 'lucide-react';
@@ -20,20 +22,28 @@ export default function DashboardPage() {
   const user = getCurrentUser();
   const navigate = useNavigate();
   const [cancelModal, setCancelModal] = React.useState<string | null>(null);
+  const [cancelError, setCancelError] = React.useState('');
   const [, setRefresh] = React.useState(0);
 
   if (!user) { navigate('/login'); return null; }
 
   const bookings = getBookingsByUser(user.id).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  const members = getMembersByUser(user.id);
-  const org = members.length > 0 ? getOrgById(members[0].organizationId) : null;
+  const memberships = getMembersByUser(user.id)
+    .map(member => ({ member, org: getOrgById(member.organizationId) }))
+    .filter(m => m.org);
   const notifications = getNotificationsByUser(user.id).slice(0, 10);
   const unreadCount = notifications.filter(n => !n.readAt).length;
 
   const handleCancel = (bookingId: string) => {
-    updateBooking(bookingId, { status: 'CANCELLED' });
+    const result = cancelBookingByUser(user, bookingId);
+    if (!result.success) { setCancelError(result.error || 'Не удалось отменить заявку'); return; }
     setCancelModal(null);
     setRefresh(r => r + 1);
+  };
+
+  const openOrg = (orgId: string) => {
+    setCurrentOrg(orgId);
+    navigate('/org');
   };
 
   const handleMarkRead = (notifId: string) => {
@@ -78,7 +88,7 @@ export default function DashboardPage() {
             <div className="space-y-3">
               {bookings.map((booking, i) => {
                 const room = getRoomById(booking.roomId);
-                const canCancel = ['PENDING', 'CONFIRMED', 'AWAITING_PAYMENT'].includes(booking.status);
+                const canCancel = USER_CANCELLABLE_STATUSES.includes(booking.status);
                 return (
                   <div key={booking.id} className={`card-premium rounded-xl p-5 animate-fade-in-up stagger-${Math.min(i + 1, 6)}`}>
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -95,10 +105,22 @@ export default function DashboardPage() {
                             {formatDate(booking.startsAt, 'dd.MM.yyyy HH:mm')} — {formatDate(booking.endsAt, 'HH:mm')}
                           </span>
                           <span className="font-bold text-[#0f1729]">{formatPrice(booking.totalPrice)}</span>
+                          {booking.totalPrice > 0 && (
+                            <span className="text-xs">Оплата: {PAYMENT_STATUS_LABELS[booking.paymentStatus]}</span>
+                          )}
                         </div>
-                        {booking.paymentInstructions && (
-                          <div className="mt-2.5 text-xs bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-amber-800">
-                            💳 {booking.paymentInstructions}
+                        {booking.status === 'AWAITING_PAYMENT' && (
+                          <div className="mt-2.5 text-xs bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-amber-800 space-y-1">
+                            <div className="font-semibold">
+                              💳 Ожидается оплата {formatPrice(booking.totalPrice)}
+                              {booking.paymentMethod && ` · ${PAYMENT_METHOD_LABELS[booking.paymentMethod]}`}
+                            </div>
+                            {booking.paymentInstructions && <div className="whitespace-pre-line">{booking.paymentInstructions}</div>}
+                          </div>
+                        )}
+                        {booking.status === 'PAID' && booking.paymentMethod && (
+                          <div className="mt-2.5 text-xs bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 text-emerald-800">
+                            ✅ Оплачено · {PAYMENT_METHOD_LABELS[booking.paymentMethod]}
                           </div>
                         )}
                         {booking.rejectionReason && (
@@ -130,18 +152,29 @@ export default function DashboardPage() {
           <Card className="p-5" premium>
             <h3 className="font-bold text-[#0f1729] mb-3 flex items-center gap-2">
               <Building className="w-5 h-5 text-[#d4a853]" />
-              Организация
+              Организации
             </h3>
-            {org ? (
-              <div>
-                <p className="text-sm text-[#475569] mb-3 font-medium">{org.name}</p>
-                <Link to="/org" className="text-sm text-[#1e3a5f] hover:text-[#d4a853] font-semibold transition-colors inline-flex items-center gap-1">
-                  Кабинет организации <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
+            {memberships.length > 0 ? (
+              <div className="space-y-1 mb-3">
+                {memberships.map(({ member, org }) => (
+                  <button
+                    key={member.id}
+                    onClick={() => openOrg(member.organizationId)}
+                    className="w-full flex items-center justify-between gap-2 p-2.5 rounded-lg text-left hover:bg-[#faf8f3] transition-colors group"
+                  >
+                    <span className="text-sm font-medium text-[#475569] group-hover:text-[#0f1729]">{org!.name}</span>
+                    <span className="flex items-center gap-1 text-xs text-[#94a3b8]">
+                      {ORG_ROLE_LABELS[member.role]} <ArrowRight className="w-3.5 h-3.5 group-hover:text-[#d4a853]" />
+                    </span>
+                  </button>
+                ))}
               </div>
             ) : (
-              <p className="text-sm text-[#94a3b8]">Вы не являетесь участником организации</p>
+              <p className="text-sm text-[#94a3b8] mb-3">Вы не являетесь участником организации</p>
             )}
+            <Link to="/org/new" className="text-sm text-[#1e3a5f] hover:text-[#d4a853] font-semibold transition-colors inline-flex items-center gap-1">
+              <Plus className="w-3.5 h-3.5" /> Создать организацию
+            </Link>
           </Card>
 
           <Card className="p-5" premium>
@@ -174,8 +207,9 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <Modal isOpen={!!cancelModal} onClose={() => setCancelModal(null)} title="Отменить бронирование">
+      <Modal isOpen={!!cancelModal} onClose={() => { setCancelModal(null); setCancelError(''); }} title="Отменить бронирование">
         <p className="text-[#475569] mb-5">Вы уверены, что хотите отменить это бронирование?</p>
+        {cancelError && <div className="text-sm text-rose-600 bg-rose-50 border border-rose-100 p-2.5 rounded-lg mb-4">{cancelError}</div>}
         <div className="flex gap-3 justify-end">
           <Button variant="secondary" onClick={() => setCancelModal(null)}>Нет, оставить</Button>
           <Button variant="danger" onClick={() => cancelModal && handleCancel(cancelModal)}>Да, отменить</Button>

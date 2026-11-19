@@ -1,24 +1,33 @@
 import React from 'react';
 import { getOccupiedDays } from '../../lib/booking';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { cn } from '../../lib/utils';
+import { cn, toDateInputValue } from '../../lib/utils';
 
 interface AvailabilityCalendarProps {
   roomId: string;
-  initialMonth?: number;
-  initialYear?: number;
+  selectedDate?: string;
+  onSelectDate?: (date: string) => void;
 }
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const MONTH_NAMES = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 
-export function AvailabilityCalendar({ roomId, initialMonth, initialYear }: AvailabilityCalendarProps) {
+export function AvailabilityCalendar({ roomId, selectedDate, onSelectDate }: AvailabilityCalendarProps) {
   const now = new Date();
-  const [month, setMonth] = React.useState(initialMonth ?? now.getMonth());
-  const [year, setYear] = React.useState(initialYear ?? now.getFullYear());
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const initial = selectedDate ? new Date(`${selectedDate}T00:00:00`) : now;
+  const [month, setMonth] = React.useState(initial.getMonth());
+  const [year, setYear] = React.useState(initial.getFullYear());
+
+  // Если дату поменяли в форме, календарь переходит на её месяц.
+  React.useEffect(() => {
+    if (!selectedDate) return;
+    const d = new Date(`${selectedDate}T00:00:00`);
+    setMonth(d.getMonth());
+    setYear(d.getFullYear());
+  }, [selectedDate]);
+
   const occupiedDays = getOccupiedDays(roomId, year, month);
-  const today = now.getDate();
-  const isCurrentMonth = month === now.getMonth() && year === now.getFullYear();
 
   const firstDay = new Date(year, month, 1);
   let startWeekday = firstDay.getDay() - 1;
@@ -58,30 +67,39 @@ export function AvailabilityCalendar({ roomId, initialMonth, initialYear }: Avai
       <div className="grid grid-cols-7 gap-1">
         {cells.map((day, i) => {
           if (day === null) return <div key={i} />;
-          const isPast = isCurrentMonth && day < today;
+          const date = new Date(year, month, day);
+          const dateValue = toDateInputValue(date);
+          const isPast = date < todayStart;
           const isOccupied = occupiedDays.has(day);
-          const isToday = isCurrentMonth && day === today;
+          const isToday = date.getTime() === todayStart.getTime();
+          const isSelected = dateValue === selectedDate;
+          const clickable = !!onSelectDate && !isPast;
           return (
-            <div
+            <button
               key={i}
+              type="button"
+              disabled={!clickable}
+              onClick={() => onSelectDate?.(dateValue)}
               className={cn(
                 'text-center py-2.5 text-sm rounded-lg relative transition-all duration-200',
+                clickable ? 'cursor-pointer' : 'cursor-default',
                 isPast && 'text-[#cbd5e1]',
-                isOccupied && !isPast && 'bg-gradient-to-br from-rose-50 to-red-50 text-rose-700 font-bold border border-rose-100',
-                !isOccupied && !isPast && 'text-[#1e293b] hover:bg-[#faf8f3] font-medium',
-                isToday && !isOccupied && 'ring-2 ring-[#d4a853] ring-offset-1 font-bold'
+                isOccupied && !isPast && !isSelected && 'bg-gradient-to-br from-rose-50 to-red-50 text-rose-700 font-bold border border-rose-100 hover:border-rose-300',
+                !isOccupied && !isPast && !isSelected && 'text-[#1e293b] hover:bg-[#f4f1ea] font-medium',
+                isToday && !isOccupied && !isSelected && 'ring-2 ring-[#d4a853] ring-offset-1 font-bold',
+                isSelected && 'bg-[#0f1729] text-white font-bold shadow-md'
               )}
-              title={isOccupied ? 'Занято' : 'Свободно'}
+              title={isPast ? undefined : isOccupied ? 'Есть бронирования — выберите свободное время' : 'Свободно'}
             >
               {day}
               {isOccupied && !isPast && (
-                <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 bg-rose-400 rounded-full" />
+                <span className={cn('absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full', isSelected ? 'bg-rose-300' : 'bg-rose-400')} />
               )}
-            </div>
+            </button>
           );
         })}
       </div>
-      <div className="flex items-center gap-5 mt-4 pt-4 border-t border-[#f4f1ea] text-xs text-[#64748b]">
+      <div className="flex flex-wrap items-center gap-5 mt-4 pt-4 border-t border-[#f4f1ea] text-xs text-[#64748b]">
         <div className="flex items-center gap-1.5">
           <span className="w-3 h-3 rounded bg-gradient-to-br from-rose-50 to-red-50 border border-rose-200" /> Занято
         </div>
@@ -91,7 +109,13 @@ export function AvailabilityCalendar({ roomId, initialMonth, initialYear }: Avai
         <div className="flex items-center gap-1.5">
           <span className="w-3 h-3 rounded ring-2 ring-[#d4a853]" /> Сегодня
         </div>
+        {onSelectDate && (
+          <div className="flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded bg-[#0f1729]" /> Выбрано
+          </div>
+        )}
       </div>
+      {onSelectDate && <p className="text-xs text-[#94a3b8] mt-3">Нажмите на дату, чтобы выбрать её для бронирования</p>}
     </div>
   );
 }

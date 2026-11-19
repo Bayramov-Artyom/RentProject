@@ -1,23 +1,21 @@
 import React from 'react';
 import type { Room } from '../../types';
 import { calculatePrice, checkAvailability, getDurationValue, getRentUnit } from '../../lib/booking';
-import { formatPrice } from '../../lib/utils';
+import { formatPrice, toDateInputValue } from '../../lib/utils';
 import { Button } from '../ui';
 import { Calendar, Clock, Send } from 'lucide-react';
 
 interface BookingFormProps {
   room: Room;
+  startDate: string;
+  onStartDateChange: (date: string) => void;
   onSubmit: (data: { startsAt: string; endsAt: Date; comment: string; totalPrice: number }) => void;
   loading?: boolean;
 }
 
-export function BookingForm({ room, onSubmit, loading }: BookingFormProps) {
+export function BookingForm({ room, startDate, onStartDateChange, onSubmit, loading }: BookingFormProps) {
   const now = new Date();
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  tomorrow.setHours(10, 0, 0, 0);
 
-  const [startDate, setStartDate] = React.useState(tomorrow.toISOString().split('T')[0]);
   const [startTime, setStartTime] = React.useState('10:00');
   const [duration, setDuration] = React.useState(room.rentType === 'HOURLY' ? 2 : 1);
   const [comment, setComment] = React.useState('');
@@ -89,8 +87,8 @@ export function BookingForm({ room, onSubmit, loading }: BookingFormProps) {
           <input
             type="date"
             value={startDate}
-            min={now.toISOString().split('T')[0]}
-            onChange={e => setStartDate(e.target.value)}
+            min={toDateInputValue(now)}
+            onChange={e => onStartDateChange(e.target.value)}
             className="w-full px-4 py-2.5 bg-[#faf8f3] border border-[#e8e4dc] rounded-lg text-sm focus:outline-none focus:border-[#d4a853] focus:ring-2 focus:ring-[#d4a853]/10 transition-all"
           />
         </div>

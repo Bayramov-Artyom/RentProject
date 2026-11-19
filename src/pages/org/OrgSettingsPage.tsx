@@ -1,25 +1,24 @@
 import React from 'react';
 import { getCurrentUser } from '../../lib/auth';
-import { getMembersByUser, getOrgById, updateOrganization } from '../../lib/db';
+import { getOrgById, updateOrganization } from '../../lib/db';
 import { isOrgOwner } from '../../lib/permissions';
+import { getCurrentMembership } from '../../lib/org';
 import { Card, Button, Input, Textarea } from '../../components/ui';
 import { Save, CheckCircle2 } from 'lucide-react';
 
 export default function OrgSettingsPage() {
   const user = getCurrentUser();
+  const member = user ? getCurrentMembership(user.id) : null;
+  const org = member ? getOrgById(member.organizationId) : undefined;
   const [saved, setSaved] = React.useState(false);
+  const [name, setName] = React.useState(org?.name || '');
+  const [description, setDescription] = React.useState(org?.description || '');
+  const [logo, setLogo] = React.useState(org?.logo || '');
 
-  if (!user) return null;
-  const members = getMembersByUser(user.id);
-  const org = getOrgById(members[0].organizationId);
-  if (!org) return null;
+  if (!user || !org) return null;
   if (!isOrgOwner(user, org.id)) {
     return <div className="text-center py-16 text-[#64748b]">Только владелец может изменять настройки</div>;
   }
-
-  const [name, setName] = React.useState(org.name);
-  const [description, setDescription] = React.useState(org.description || '');
-  const [logo, setLogo] = React.useState(org.logo || '');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

@@ -1,5 +1,7 @@
 import React from 'react';
-import { getRooms } from '../lib/db';
+import { getRooms, getMembersByUser } from '../lib/db';
+import { getCurrentUser } from '../lib/auth';
+import { canViewRoom } from '../lib/permissions';
 import { RoomCard } from '../components/rooms/RoomCard';
 import { Select } from '../components/ui';
 import { ROOM_TYPE_LABELS } from '../types';
@@ -11,13 +13,17 @@ export default function HomePage() {
   const [roomType, setRoomType] = React.useState('');
   const [city, setCity] = React.useState('');
   const [minCapacity, setMinCapacity] = React.useState('');
+  const [visibility, setVisibility] = React.useState('');
   const [showFilters, setShowFilters] = React.useState(false);
 
+  const user = getCurrentUser();
+  const isOrgMember = user ? getMembersByUser(user.id).length > 0 : false;
   const allRooms = getRooms();
 
   const filteredRooms = allRooms.filter((room: Room) => {
     if (room.status !== 'ACTIVE') return false;
-    if (room.visibility !== 'PUBLIC') return false;
+    if (room.visibility === 'UNLISTED' || !canViewRoom(user, room)) return false;
+    if (visibility && room.visibility !== visibility) return false;
     if (search && !room.name.toLowerCase().includes(search.toLowerCase()) && !room.address.toLowerCase().includes(search.toLowerCase())) return false;
     if (roomType && room.roomType !== roomType) return false;
     if (city && !room.city.toLowerCase().includes(city.toLowerCase())) return false;
@@ -102,7 +108,18 @@ export default function HomePage() {
           </div>
 
           {showFilters && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 pt-4 border-t border-[#f4f1ea] animate-fade-in">
+            <div className={`grid grid-cols-1 ${isOrgMember ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3 mt-4 pt-4 border-t border-[#f4f1ea] animate-fade-in`}>
+              {isOrgMember && (
+                <Select
+                  options={[
+                    { value: '', label: 'Все помещения' },
+                    { value: 'PUBLIC', label: 'Публичные' },
+                    { value: 'EMPLOYEES_ONLY', label: 'Внутренние моей организации' },
+                  ]}
+                  value={visibility}
+                  onChange={e => setVisibility(e.target.value)}
+                />
+              )}
               <Select options={roomTypeOptions} value={roomType} onChange={e => setRoomType(e.target.value)} />
               <input
                 type="text"

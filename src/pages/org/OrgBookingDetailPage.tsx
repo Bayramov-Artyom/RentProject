@@ -1,13 +1,15 @@
 import React from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { getCurrentUser } from '../../lib/auth';
-import { getBookingById, getRoomById, getUserById, updateBooking, getMembersByUser } from '../../lib/db';
-import { canManageOrg } from '../../lib/permissions';
-import { Card, Badge, Button, Modal, Textarea, Select } from '../../components/ui';
+import { getBookingById, getRoomById, getUserById } from '../../lib/db';
+import { canManageOrg, getUserOrgRole } from '../../lib/permissions';
+import { isBookingActive } from '../../lib/booking';
+import { BookingActions } from '../../components/bookings/BookingActions';
+import { Card, Badge } from '../../components/ui';
 import { BOOKING_STATUS_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from '../../types';
-import type { BookingStatus, PaymentMethod } from '../../types';
+import type { BookingStatus } from '../../types';
 import { formatDate, formatPrice } from '../../lib/utils';
-import { ArrowLeft, Check, X, CreditCard } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 
 function getStatusVariant(status: BookingStatus): 'yellow' | 'blue' | 'green' | 'red' | 'orange' | 'gray' | 'gold' | 'navy' {
   const map: Record<BookingStatus, 'yellow' | 'blue' | 'green' | 'red' | 'orange' | 'gray' | 'gold' | 'navy'> = {
@@ -21,16 +23,11 @@ export default function OrgBookingDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const user = getCurrentUser();
-  const [rejectModal, setRejectModal] = React.useState(false);
-  const [paymentModal, setPaymentModal] = React.useState(false);
-  const [rejectReason, setRejectReason] = React.useState('');
-  const [paymentMethod, setPaymentMethod] = React.useState<PaymentMethod>('INVOICE');
-  const [paymentInstructions, setPaymentInstructions] = React.useState('');
   const [, setRefresh] = React.useState(0);
 
   if (!user || !id) return null;
   const booking = getBookingById(id);
-  if (!booking) {
+  if (!booking || !getUserOrgRole(user.id, booking.organizationId)) {
     return (
       <div className="text-center py-16 animate-fade-in">
         <p className="text-[#64748b]">Бронирование не найдено</p>
@@ -42,27 +39,6 @@ export default function OrgBookingDetailPage() {
   const room = getRoomById(booking.roomId);
   const bookingUser = getUserById(booking.userId);
   const { canManage } = canManageOrg(user, booking.organizationId);
-  const isActive = ['PENDING', 'CONFIRMED', 'AWAITING_PAYMENT', 'PAID'].includes(booking.status);
-
-  const handleConfirm = () => {
-    const newStatus = booking.totalPrice > 0 ? 'AWAITING_PAYMENT' : 'CONFIRMED';
-    const newPaymentStatus = booking.totalPrice > 0 ? 'AWAITING' : booking.paymentStatus;
-    updateBooking(booking.id, { status: newStatus, paymentStatus: newPaymentStatus });
-    setRefresh(r => r + 1);
-  };
-
-  const handleReject = () => {
-    updateBooking(booking.id, { status: 'REJECTED', rejectionReason: rejectReason });
-    setRejectModal(false); setRefresh(r => r + 1);
-  };
-
-  const handleMarkPaid = () => {
-    updateBooking(booking.id, { status: 'PAID', paymentStatus: 'PAID', paymentMethod, paymentInstructions: paymentInstructions || undefined });
-    setPaymentModal(false); setRefresh(r => r + 1);
-  };
-
-  const handleComplete = () => { updateBooking(booking.id, { status: 'COMPLETED' }); setRefresh(r => r + 1); };
-  const handleCancel = () => { updateBooking(booking.id, { status: 'CANCELLED' }); setRefresh(r => r + 1); };
 
   return (
     <div className="max-w-3xl animate-fade-in">
@@ -137,54 +113,13 @@ export default function OrgBookingDetailPage() {
           </div>
         )}
 
-        {canManage && (
+        {canManage && isBookingActive(booking) && (
           <div className="border-t border-[#f4f1ea] pt-6">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#94a3b8] mb-4">Действия</h3>
-            <div className="flex flex-wrap gap-2">
-              {booking.status === 'PENDING' && (
-                <>
-                  <Button size="sm" onClick={handleConfirm}><Check className="w-3.5 h-3.5 mr-1" /> Подтвердить</Button>
-                  <Button size="sm" variant="danger" onClick={() => setRejectModal(true)}><X className="w-3.5 h-3.5 mr-1" /> Отклонить</Button>
-                </>
-              )}
-              {booking.status === 'CONFIRMED' && (
-                <>
-                  <Button size="sm" variant="outline" onClick={() => { updateBooking(booking.id, { status: 'AWAITING_PAYMENT', paymentStatus: 'AWAITING' }); setRefresh(r => r + 1); }}>
-                    <CreditCard className="w-3.5 h-3.5 mr-1" /> Запросить оплату
-                  </Button>
-                  <Button size="sm" variant="gold" onClick={() => setPaymentModal(true)}>Отметить оплаченной</Button>
-                </>
-              )}
-              {booking.status === 'AWAITING_PAYMENT' && (
-                <Button size="sm" variant="gold" onClick={() => setPaymentModal(true)}>
-                  <CreditCard className="w-3.5 h-3.5 mr-1" /> Отметить оплаченной
-                </Button>
-              )}
-              {booking.status === 'PAID' && <Button size="sm" variant="secondary" onClick={handleComplete}>Завершить</Button>}
-              {isActive && <Button size="sm" variant="ghost" onClick={handleCancel}>Отменить</Button>}
-            </div>
+            <BookingActions booking={booking} user={user} onChange={() => setRefresh(r => r + 1)} />
           </div>
         )}
       </Card>
-
-      <Modal isOpen={rejectModal} onClose={() => setRejectModal(false)} title="Отклонить бронирование">
-        <Textarea label="Причина отклонения" value={rejectReason} onChange={e => setRejectReason(e.target.value)} rows={3} placeholder="Укажите причину..." />
-        <div className="flex gap-3 justify-end mt-5">
-          <Button variant="secondary" onClick={() => setRejectModal(false)}>Отмена</Button>
-          <Button variant="danger" onClick={handleReject}>Отклонить</Button>
-        </div>
-      </Modal>
-
-      <Modal isOpen={paymentModal} onClose={() => setPaymentModal(false)} title="Отметить как оплаченное">
-        <div className="space-y-4">
-          <Select label="Способ оплаты" options={Object.entries(PAYMENT_METHOD_LABELS).map(([v, l]) => ({ value: v, label: l }))} value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as PaymentMethod)} />
-          <Textarea label="Инструкция по оплате" value={paymentInstructions} onChange={e => setPaymentInstructions(e.target.value)} rows={3} placeholder="Реквизиты, ссылка, адрес..." />
-          <div className="flex gap-3 justify-end">
-            <Button variant="secondary" onClick={() => setPaymentModal(false)}>Отмена</Button>
-            <Button variant="gold" onClick={handleMarkPaid}>Подтвердить оплату</Button>
-          </div>
-        </div>
-      </Modal>
     </div>
   );
 }

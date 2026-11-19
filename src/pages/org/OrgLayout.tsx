@@ -3,33 +3,48 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { getCurrentUser } from '../../lib/auth';
 import { getMembersByUser, getOrgById, getRoomsByOrg, getBookingsByOrg } from '../../lib/db';
 import { canManageOrg } from '../../lib/permissions';
-import { Card, Badge } from '../../components/ui';
-import { Building, DoorOpen, Calendar, Users, Settings, LayoutDashboard, ArrowRight, TrendingUp } from 'lucide-react';
+import { getCurrentMembership, setCurrentOrg } from '../../lib/org';
+import { Card, Badge, Select } from '../../components/ui';
+import { BOOKING_STATUS_LABELS, ORG_ROLE_LABELS } from '../../types';
+import { Building, DoorOpen, Calendar, Users, Settings, LayoutDashboard, ArrowRight, TrendingUp, Plus } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 export default function OrgLayout({ children }: { children: React.ReactNode }) {
   const user = getCurrentUser();
   const navigate = useNavigate();
   const location = useLocation();
+  const [, setRefresh] = React.useState(0);
 
   if (!user) { navigate('/login'); return null; }
   const members = getMembersByUser(user.id);
-  if (members.length === 0) {
+  const member = getCurrentMembership(user.id);
+  if (!member) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-20 text-center animate-fade-in">
         <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-[#f4f1ea] to-[#e8e4dc] flex items-center justify-center">
           <Building className="w-8 h-8 text-[#94a3b8]" />
         </div>
         <h2 className="text-xl font-bold text-[#0f1729] mb-2">Вы не являетесь участником организации</h2>
-        <p className="text-[#64748b] mb-6">Обратитесь к администратору для приглашения</p>
-        <Link to="/dashboard" className="text-[#1e3a5f] hover:text-[#d4a853] font-semibold transition-colors">← Вернуться в кабинет</Link>
+        <p className="text-[#64748b] mb-6">Попросите администратора организации пригласить вас или создайте свою организацию</p>
+        <div className="flex gap-4 justify-center items-center">
+          <Link to="/org/new" className="btn-gold px-6 py-2.5 rounded-lg text-sm inline-flex items-center gap-1.5">
+            <Plus className="w-4 h-4" /> Создать организацию
+          </Link>
+          <Link to="/dashboard" className="text-[#1e3a5f] hover:text-[#d4a853] font-semibold transition-colors">← Вернуться в кабинет</Link>
+        </div>
       </div>
     );
   }
 
-  const member = members[0];
   const org = getOrgById(member.organizationId);
   if (!org) return null;
+
+  const orgOptions = members.map(m => ({ value: m.organizationId, label: getOrgById(m.organizationId)?.name || 'Организация' }));
+  const handleSwitchOrg = (orgId: string) => {
+    setCurrentOrg(orgId);
+    setRefresh(r => r + 1);
+    navigate('/org');
+  };
   const { canManage } = canManageOrg(user, org.id);
 
   const navItems = [
@@ -43,13 +58,25 @@ export default function OrgLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
       {/* Org header */}
-      <div className="flex items-center gap-4 mb-8 animate-fade-in-up">
-        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#0f1729] to-[#1e3a5f] flex items-center justify-center shadow-lg shadow-[#0f1729]/10">
-          <Building className="w-6 h-6 text-[#d4a853]" />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 animate-fade-in-up">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#0f1729] to-[#1e3a5f] flex items-center justify-center shadow-lg shadow-[#0f1729]/10">
+            <Building className="w-6 h-6 text-[#d4a853]" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-[#0f1729]">{org.name}</h1>
+            <p className="text-sm text-[#94a3b8]">Кабинет организации · {ORG_ROLE_LABELS[member.role]}</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-2xl font-bold text-[#0f1729]">{org.name}</h1>
-          <p className="text-sm text-[#94a3b8]">Кабинет организации</p>
+        <div className="flex items-center gap-3">
+          {members.length > 1 && (
+            <div className="w-56">
+              <Select options={orgOptions} value={org.id} onChange={e => handleSwitchOrg(e.target.value)} />
+            </div>
+          )}
+          <Link to="/org/new" className="flex items-center gap-1.5 text-sm font-medium text-[#1e3a5f] hover:text-[#d4a853] transition-colors whitespace-nowrap">
+            <Plus className="w-4 h-4" /> Новая организация
+          </Link>
         </div>
       </div>
 
@@ -75,7 +102,8 @@ export default function OrgLayout({ children }: { children: React.ReactNode }) {
         })}
       </nav>
 
-      <div className="animate-fade-in-up stagger-3">{children}</div>
+      {/* key пересоздаёт страницу при смене организации */}
+      <div key={org.id} className="animate-fade-in-up stagger-3">{children}</div>
     </div>
   );
 }
@@ -84,8 +112,8 @@ export default function OrgLayout({ children }: { children: React.ReactNode }) {
 export function OrgDashboard() {
   const user = getCurrentUser();
   if (!user) return null;
-  const members = getMembersByUser(user.id);
-  const org = getOrgById(members[0].organizationId);
+  const member = getCurrentMembership(user.id);
+  const org = member ? getOrgById(member.organizationId) : undefined;
   if (!org) return null;
 
   const rooms = getRoomsByOrg(org.id);
@@ -143,7 +171,7 @@ export function OrgDashboard() {
               <Link key={b.id} to={`/org/bookings/${b.id}`} className="flex items-center justify-between p-2.5 rounded-lg hover:bg-[#faf8f3] transition-all group">
                 <span className="text-sm font-medium text-[#475569] group-hover:text-[#0f1729] transition-colors">{room?.name}</span>
                 <Badge variant={b.status === 'PENDING' ? 'yellow' : b.status === 'PAID' ? 'green' : b.status === 'AWAITING_PAYMENT' ? 'orange' : 'gray'}>
-                  {b.status === 'PENDING' ? 'Новая' : b.status === 'AWAITING_PAYMENT' ? 'Оплата' : b.status}
+                  {BOOKING_STATUS_LABELS[b.status as keyof typeof BOOKING_STATUS_LABELS]}
                 </Badge>
               </Link>
             );

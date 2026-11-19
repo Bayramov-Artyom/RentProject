@@ -1,12 +1,14 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { getCurrentUser } from '../../lib/auth';
-import { getMembersByUser, getOrgById, getRoomsByOrg, updateRoom, createRoom } from '../../lib/db';
+import { getOrgById, getRoomsByOrg, updateRoom, createRoom } from '../../lib/db';
 import { canManageOrg } from '../../lib/permissions';
+import { getCurrentMembership } from '../../lib/org';
 import { Card, Badge, Button, Input, Select, Textarea, Modal } from '../../components/ui';
 import { ROOM_TYPE_LABELS, RENT_TYPE_LABELS, VISIBILITY_LABELS } from '../../types';
 import type { Room, RoomType, RentType, RoomVisibility } from '../../types';
 import { formatPrice, generateSlug } from '../../lib/utils';
-import { Plus, Edit, Power, Eye } from 'lucide-react';
+import { Plus, Edit, Power, Eye, ExternalLink } from 'lucide-react';
 
 export default function OrgRoomsPage() {
   const user = getCurrentUser();
@@ -16,8 +18,8 @@ export default function OrgRoomsPage() {
   const [, setRefresh] = React.useState(0);
 
   if (!user) return null;
-  const members = getMembersByUser(user.id);
-  const org = getOrgById(members[0].organizationId);
+  const member = getCurrentMembership(user.id);
+  const org = member ? getOrgById(member.organizationId) : undefined;
   if (!org) return null;
   const { canManage } = canManageOrg(user, org.id);
   const rooms = getRoomsByOrg(org.id);
@@ -42,7 +44,7 @@ export default function OrgRoomsPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-2 flex-wrap">
-                  <h3 className="font-bold text-[#0f1729]">{room.name}</h3>
+                  <Link to={`/rooms/${room.slug}`} className="font-bold text-[#0f1729] hover:text-[#d4a853] transition-colors">{room.name}</Link>
                   <Badge variant={room.status === 'ACTIVE' ? 'green' : 'red'}>
                     {room.status === 'ACTIVE' ? 'Активно' : 'Неактивно'}
                   </Badge>
@@ -58,8 +60,12 @@ export default function OrgRoomsPage() {
                   {room.rentType === 'HOURLY' ? '/час' : room.rentType === 'DAILY' ? '/день' : room.rentType === 'WEEKLY' ? '/нед' : '/мес'}
                 </div>
               </div>
+              <div className="flex items-center gap-2">
+                <Link to={`/rooms/${room.slug}`} className="flex items-center gap-1.5 px-3 h-9 rounded-lg text-sm font-medium text-[#1e3a5f] hover:text-[#d4a853] hover:bg-[#f4f1ea] transition-all">
+                  <ExternalLink className="w-4 h-4" /> {room.status === 'ACTIVE' ? 'Забронировать' : 'Открыть'}
+                </Link>
               {canManage && (
-                <div className="flex items-center gap-2">
+                <>
                   <button onClick={() => { setEditRoom(room); setShowForm(true); }} className="w-9 h-9 flex items-center justify-center rounded-lg text-[#64748b] hover:text-[#1e3a5f] hover:bg-[#f4f1ea] transition-all" title="Редактировать">
                     <Edit className="w-4 h-4" />
                   </button>
@@ -72,8 +78,9 @@ export default function OrgRoomsPage() {
                       <Eye className="w-4 h-4" />
                     </button>
                   )}
-                </div>
+                </>
               )}
+              </div>
             </div>
           </div>
         ))}
@@ -88,7 +95,7 @@ export default function OrgRoomsPage() {
         </div>
       )}
 
-      <RoomFormModal isOpen={showForm} onClose={() => setShowForm(false)} room={editRoom} orgId={org.id} onSave={() => { setShowForm(false); setRefresh(r => r + 1); }} />
+      {showForm && <RoomFormModal key={editRoom?.id || 'new'} isOpen={showForm} onClose={() => setShowForm(false)} room={editRoom} orgId={org.id} onSave={() => { setShowForm(false); setRefresh(r => r + 1); }} />}
     </div>
   );
 }
@@ -107,8 +114,7 @@ function RoomFormModal({ isOpen, onClose, room, orgId, onSave }: {
   const [capacity, setCapacity] = React.useState(String(room?.capacity || ''));
   const [area, setArea] = React.useState(String(room?.area || ''));
   const [minDuration, setMinDuration] = React.useState(String(room?.minBookingDuration || '60'));
-  const [photoUrl, setPhotoUrl] = React.useState(room?.photos?.[0]?.url || '');
-  const [error, setError] = React.useState('');
+  const [photoUrl, setPhotoUrl] = React.useState(room?.photos?.[0]?.url || '');  const [error, setError] = React.useState('');
 
   React.useEffect(() => {
     if (room) {
@@ -134,8 +140,7 @@ function RoomFormModal({ isOpen, onClose, room, orgId, onSave }: {
     else priceData.pricePerMonth = priceNum;
 
     const roomData = {
-      organizationId: orgId, name, slug: room?.slug || generateSlug(name), description, address, city,
-      capacity: Number(capacity), area: area ? Number(area) : undefined, roomType, visibility, rentType,
+      organizationId: orgId, name, slug: room?.slug || generateSlug(name), description, address, city,      capacity: Number(capacity), area: area ? Number(area) : undefined, roomType, visibility, rentType,
       ...priceData, currency: 'RUB', minBookingDuration: Number(minDuration), status: 'ACTIVE' as const,
       photos: photoUrl ? [{ id: Math.random().toString(36), roomId: '', url: photoUrl, sortOrder: 0, createdAt: new Date().toISOString() }] : [],
     };
@@ -154,8 +159,7 @@ function RoomFormModal({ isOpen, onClose, room, orgId, onSave }: {
         <div className="grid grid-cols-2 gap-3">
           <Input label="Адрес" value={address} onChange={e => setAddress(e.target.value)} required />
           <Input label="Город" value={city} onChange={e => setCity(e.target.value)} />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
+        </div>        <div className="grid grid-cols-2 gap-3">
           <Select label="Тип помещения" options={Object.entries(ROOM_TYPE_LABELS).map(([v, l]) => ({ value: v, label: l }))} value={roomType} onChange={e => setRoomType(e.target.value as RoomType)} />
           <Select label="Видимость" options={Object.entries(VISIBILITY_LABELS).map(([v, l]) => ({ value: v, label: l }))} value={visibility} onChange={e => setVisibility(e.target.value as RoomVisibility)} />
         </div>

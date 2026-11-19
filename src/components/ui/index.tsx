@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from '../../lib/utils';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -164,12 +165,26 @@ interface ModalProps {
 }
 
 export function Modal({ isOpen, onClose, title, children }: ModalProps) {
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
-  return (
+
+  // Портал в body: анимации с transform у родителей ломают position: fixed.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fade-in">
-      <div className="fixed inset-0 bg-[#0f1729]/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto animate-scale-in border border-[#e8e4dc]">
-        <div className="flex items-center justify-between p-5 border-b border-[#f4f1ea]">
+      <div className="absolute inset-0 bg-[#0f1729]/60 backdrop-blur-sm" onClick={onClose} />
+      <div role="dialog" aria-modal="true" className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col animate-scale-in border border-[#e8e4dc]">
+        <div className="flex items-center justify-between p-5 border-b border-[#f4f1ea] shrink-0">
           <div>
             <div className="accent-line mb-2" />
             <h3 className="text-lg font-bold text-[#0f1729]">{title}</h3>
@@ -178,8 +193,9 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
             <span className="text-xl leading-none">&times;</span>
           </button>
         </div>
-        <div className="p-5">{children}</div>
+        <div className="p-5 overflow-y-auto">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

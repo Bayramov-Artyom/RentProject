@@ -1,4 +1,4 @@
-import type { User, Organization, OrganizationMember, Room, Booking, Notification } from '../types';
+import type { User, Organization, OrganizationMember, Room, Booking, Notification, Review } from '../types';
 import { generateId, hashPassword, generateSlug } from './utils';
 
 const DB_KEYS = {
@@ -8,6 +8,7 @@ const DB_KEYS = {
   rooms: 'rent_rooms',
   bookings: 'rent_bookings',
   notifications: 'rent_notifications',
+  reviews: 'rent_reviews',
   initialized: 'rent_db_initialized',
 };
 
@@ -132,6 +133,18 @@ export function updateBooking(id: string, data: Partial<Booking>): Booking | und
   bookings[idx] = { ...bookings[idx], ...data, updatedAt: new Date().toISOString() };
   set(DB_KEYS.bookings, bookings);
   return bookings[idx];
+}
+
+// Reviews
+export function getReviews(): Review[] { return get<Review>(DB_KEYS.reviews); }
+export function getReviewsByRoom(roomId: string): Review[] { return getReviews().filter(r => r.roomId === roomId); }
+export function getReviewByBooking(bookingId: string): Review | undefined { return getReviews().find(r => r.bookingId === bookingId); }
+export function createReview(data: Omit<Review, 'id' | 'createdAt'>): Review {
+  const reviews = getReviews();
+  const review: Review = { ...data, id: generateId(), createdAt: new Date().toISOString() };
+  reviews.push(review);
+  set(DB_KEYS.reviews, reviews);
+  return review;
 }
 
 // Notifications
@@ -269,12 +282,12 @@ export function seedDatabase(): void {
     totalPrice: 3000,
   });
 
-  // 4. PAID (past)
-  createBooking({
+  // 4. COMPLETED (past) — можно оставить отзыв
+  const completedBooking = createBooking({
     roomId: room2.id, userId: user.id, organizationId: org.id,
     startsAt: new Date(twoWeeksAgo.setHours(10, 0, 0, 0)).toISOString(),
     endsAt: new Date(twoWeeksAgo.setHours(14, 0, 0, 0)).toISOString(),
-    status: 'PAID', paymentStatus: 'PAID', paymentMethod: 'INVOICE',
+    status: 'COMPLETED', paymentStatus: 'PAID', paymentMethod: 'INVOICE',
     totalPrice: 20000,
   });
 
@@ -285,6 +298,44 @@ export function seedDatabase(): void {
     endsAt: new Date(lastWeek.setHours(17, 0, 0, 0)).toISOString(),
     status: 'CANCELLED', paymentStatus: 'NOT_REQUIRED', totalPrice: 3000,
     rejectionReason: 'Помещение занято',
+  });
+
+  // 6. Ещё одна завершённая аренда для отзывов на room1
+  const completedRoom1 = createBooking({
+    roomId: room1.id, userId: employee.id, organizationId: org.id,
+    startsAt: new Date(lastWeek.setHours(10, 0, 0, 0)).toISOString(),
+    endsAt: new Date(lastWeek.setHours(12, 0, 0, 0)).toISOString(),
+    status: 'COMPLETED', paymentStatus: 'NOT_REQUIRED',
+    totalPrice: 0,
+  });
+
+  const threeDaysAgo = new Date(now); threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
+  const fiveDaysAgo = new Date(now); fiveDaysAgo.setDate(fiveDaysAgo.getDate() - 5);
+
+  createReview({
+    roomId: room2.id, userId: user.id, bookingId: completedBooking.id, rating: 5,
+    text: 'Отличный зал: звук, свет и вместимость полностью соответствуют описанию. Удобно для тренингов.',
+  });
+  // Подправим дату отзыва для демо-сортировки
+  const reviews = getReviews();
+  reviews[0].createdAt = fiveDaysAgo.toISOString();
+  set(DB_KEYS.reviews, reviews);
+
+  createReview({
+    roomId: room1.id, userId: employee.id, bookingId: completedRoom1.id, rating: 4,
+    text: 'Уютная переговорная, всё оборудование работает. Единственный минус — шум из коридора.',
+  });
+  const reviews2 = getReviews();
+  reviews2[1].createdAt = threeDaysAgo.toISOString();
+  set(DB_KEYS.reviews, reviews2);
+
+  // Завершённая аренда без отзыва — user сможет оставить отзыв на room1
+  createBooking({
+    roomId: room1.id, userId: user.id, organizationId: org.id,
+    startsAt: new Date(threeDaysAgo.setHours(14, 0, 0, 0)).toISOString(),
+    endsAt: new Date(threeDaysAgo.setHours(16, 0, 0, 0)).toISOString(),
+    status: 'COMPLETED', paymentStatus: 'PAID', paymentMethod: 'ONSITE',
+    totalPrice: 3000,
   });
 
   localStorage.setItem(DB_KEYS.initialized, 'true');

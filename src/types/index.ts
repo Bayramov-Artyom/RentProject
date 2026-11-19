@@ -12,7 +12,10 @@ export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'AWAITING_PAYMENT' | 'PAID
 export type PaymentMethod = 'ONSITE' | 'INVOICE' | 'BANK_TRANSFER' | 'EXTERNAL_LINK' | 'SBP_QR' | 'MANUAL';
 export type PaymentStatus = 'NOT_REQUIRED' | 'PENDING' | 'AWAITING' | 'PAID' | 'REFUNDED';
 
-export type NotificationType = 'BOOKING_CREATED' | 'BOOKING_CONFIRMED' | 'BOOKING_REJECTED' | 'BOOKING_PAID' | 'BOOKING_CANCELLED';
+export type NotificationType = 'BOOKING_CREATED' | 'BOOKING_CONFIRMED' | 'BOOKING_REJECTED' | 'BOOKING_AWAITING_PAYMENT' | 'BOOKING_PAID' | 'BOOKING_CANCELLED';
+
+export type ReviewRating = 1 | 2 | 3 | 4 | 5;
+export type ReviewSort = 'newest' | 'highest' | 'lowest';
 
 export interface User {
   id: string;
@@ -108,6 +111,22 @@ export interface Notification {
   readAt?: string;
   createdAt: string;
 }
+
+export interface Review {
+  id: string;
+  roomId: string;
+  userId: string;
+  bookingId: string;
+  rating: ReviewRating;
+  text: string;
+  createdAt: string;
+}
+
+export const REVIEW_SORT_LABELS: Record<ReviewSort, string> = {
+  newest: 'Сначала новые',
+  highest: 'Сначала высокие',
+  lowest: 'Сначала низкие',
+};
 
 export interface Session {
   userId: string;

@@ -1,13 +1,26 @@
-import type { Room, Booking, RentType } from '../types';
-import { getBookingsByRoom, createBooking as dbCreateBooking, createNotification, getOrgById } from './db';
+import type { Room, Booking, BookingStatus, NotificationType, PaymentMethod, RentType, User } from '../types';
+import { BOOKING_STATUS_LABELS, PAYMENT_METHOD_LABELS } from '../types';
+import {
+  getBookingsByRoom, getBookingById, getRoomById, getUserById, getMembersByOrg,
+  createBooking as dbCreateBooking, updateBooking, createNotification,
+} from './db';
+import { canManageOrg } from './permissions';
+import { formatDate, formatPrice } from './utils';
+
+// Заявки в этих статусах занимают помещение.
+export const ACTIVE_BOOKING_STATUSES: BookingStatus[] = ['PENDING', 'CONFIRMED', 'AWAITING_PAYMENT', 'PAID'];
+export const USER_CANCELLABLE_STATUSES: BookingStatus[] = ['PENDING', 'CONFIRMED', 'AWAITING_PAYMENT'];
+
+export function isBookingActive(booking: Booking): boolean {
+  return ACTIVE_BOOKING_STATUSES.includes(booking.status);
+}
 
 export function checkAvailability(roomId: string, startsAt: Date, endsAt: Date, excludeBookingId?: string): { available: boolean; conflicts: Booking[] } {
   const bookings = getBookingsByRoom(roomId);
-  const activeStatuses = ['PENDING', 'CONFIRMED', 'AWAITING_PAYMENT', 'PAID'];
   
   const conflicts = bookings.filter(b => {
     if (excludeBookingId && b.id === excludeBookingId) return false;
-    if (!activeStatuses.includes(b.status)) return false;
+    if (!isBookingActive(b)) return false;
     const bStart = new Date(b.startsAt);
     const bEnd = new Date(b.endsAt);
     // Overlap: new starts before existing ends AND new ends after existing starts
@@ -62,15 +75,135 @@ export function getDurationValue(rentType: RentType, startsAt: Date, endsAt: Dat
   }
 }
 
+function bookingLabel(booking: Booking): string {
+  const room = getRoomById(booking.roomId);
+  return `«${room?.name || 'Помещение'}» на ${formatDate(booking.startsAt)}`;
+}
+
+function notifyRenter(booking: Booking, type: NotificationType, title: string, message: string): void {
+  createNotification({ userId: booking.userId, type, title, message });
+}
+
+function notifyOrgManagers(booking: Booking, type: NotificationType, title: string, message: string): void {
+  getMembersByOrg(booking.organizationId)
+    .filter(m => m.status === 'ACTIVE' && (m.role === 'OWNER' || m.role === 'ADMIN') && m.userId !== booking.userId)
+    .forEach(m => createNotification({ userId: m.userId, type, title, message }));
+}
+
+export type ActionResult = { success: boolean; error?: string };
+
+function getManagedBooking(user: User | null, bookingId: string): { booking?: Booking; error?: string } {
+  const booking = getBookingById(bookingId);
+  if (!booking) return { error: 'Заявка не найдена' };
+  if (!canManageOrg(user, booking.organizationId).canManage) {
+    return { error: 'У вас нет прав на управление этой заявкой' };
+  }
+  return { booking };
+}
+
+function statusError(booking: Booking): ActionResult {
+  return { success: false, error: `Действие недоступно для заявки в статусе «${BOOKING_STATUS_LABELS[booking.status]}»` };
+}
+
+export function confirmBooking(user: User | null, bookingId: string): ActionResult {
+  const { booking, error } = getManagedBooking(user, bookingId);
+  if (!booking) return { success: false, error };
+  if (booking.status !== 'PENDING') return statusError(booking);
+
+  updateBooking(booking.id, { status: 'CONFIRMED' });
+  const paymentNote = booking.totalPrice > 0 ? ' Инструкцию по оплате организация пришлёт отдельно.' : '';
+  notifyRenter(booking, 'BOOKING_CONFIRMED', 'Заявка подтверждена', `Организация подтвердила вашу заявку ${bookingLabel(booking)}.${paymentNote}`);
+  return { success: true };
+}
+
+export function rejectBooking(user: User | null, bookingId: string, reason: string): ActionResult {
+  const { booking, error } = getManagedBooking(user, bookingId);
+  if (!booking) return { success: false, error };
+  if (booking.status !== 'PENDING') return statusError(booking);
+
+  const rejectionReason = reason.trim() || undefined;
+  updateBooking(booking.id, { status: 'REJECTED', rejectionReason });
+  notifyRenter(booking, 'BOOKING_REJECTED', 'Заявка отклонена',
+    `Организация отклонила вашу заявку ${bookingLabel(booking)}.${rejectionReason ? ` Причина: ${rejectionReason}` : ''}`);
+  return { success: true };
+}
+
+// Можно вызвать и для новой заявки — тогда она сразу подтверждается с запросом оплаты.
+export function requestPayment(user: User | null, bookingId: string, paymentMethod: PaymentMethod, instructions: string): ActionResult {
+  const { booking, error } = getManagedBooking(user, bookingId);
+  if (!booking) return { success: false, error };
+  if (booking.status !== 'PENDING' && booking.status !== 'CONFIRMED') return statusError(booking);
+  if (booking.totalPrice <= 0) return { success: false, error: 'Заявка бесплатная — оплата не требуется' };
+
+  const paymentInstructions = instructions.trim();
+  if (!paymentInstructions) {
+    return { success: false, error: 'Напишите инструкцию по оплате, чтобы арендатор знал, как оплатить' };
+  }
+
+  updateBooking(booking.id, { status: 'AWAITING_PAYMENT', paymentStatus: 'AWAITING', paymentMethod, paymentInstructions });
+  notifyRenter(booking, 'BOOKING_AWAITING_PAYMENT', 'Ожидается оплата',
+    `Заявка ${bookingLabel(booking)} подтверждена. Сумма: ${formatPrice(booking.totalPrice)}. Способ оплаты: ${PAYMENT_METHOD_LABELS[paymentMethod]}. ${paymentInstructions}`);
+  return { success: true };
+}
+
+export function markBookingPaid(user: User | null, bookingId: string, paymentMethod: PaymentMethod): ActionResult {
+  const { booking, error } = getManagedBooking(user, bookingId);
+  if (!booking) return { success: false, error };
+  if (booking.status !== 'CONFIRMED' && booking.status !== 'AWAITING_PAYMENT') return statusError(booking);
+  if (booking.totalPrice <= 0) return { success: false, error: 'Заявка бесплатная — оплата не требуется' };
+
+  updateBooking(booking.id, { status: 'PAID', paymentStatus: 'PAID', paymentMethod });
+  notifyRenter(booking, 'BOOKING_PAID', 'Оплата подтверждена', `Организация получила оплату по заявке ${bookingLabel(booking)}.`);
+  return { success: true };
+}
+
+export function canCompleteBooking(booking: Booking): boolean {
+  return booking.status === 'PAID' || (booking.status === 'CONFIRMED' && booking.paymentStatus === 'NOT_REQUIRED');
+}
+
+export function completeBooking(user: User | null, bookingId: string): ActionResult {
+  const { booking, error } = getManagedBooking(user, bookingId);
+  if (!booking) return { success: false, error };
+  if (!canCompleteBooking(booking)) return statusError(booking);
+
+  updateBooking(booking.id, { status: 'COMPLETED' });
+  return { success: true };
+}
+
+export function cancelBookingByOrg(user: User | null, bookingId: string): ActionResult {
+  const { booking, error } = getManagedBooking(user, bookingId);
+  if (!booking) return { success: false, error };
+  if (!isBookingActive(booking)) return statusError(booking);
+
+  updateBooking(booking.id, { status: 'CANCELLED' });
+  notifyRenter(booking, 'BOOKING_CANCELLED', 'Заявка отменена', `Организация отменила вашу заявку ${bookingLabel(booking)}.`);
+  return { success: true };
+}
+
+export function cancelBookingByUser(user: User | null, bookingId: string): ActionResult {
+  const booking = getBookingById(bookingId);
+  if (!booking) return { success: false, error: 'Заявка не найдена' };
+  if (!user || booking.userId !== user.id) return { success: false, error: 'Можно отменить только свою заявку' };
+  if (!USER_CANCELLABLE_STATUSES.includes(booking.status)) return statusError(booking);
+
+  updateBooking(booking.id, { status: 'CANCELLED' });
+  notifyOrgManagers(booking, 'BOOKING_CANCELLED', 'Заявка отменена арендатором', `${user.name} отменил(а) заявку ${bookingLabel(booking)}.`);
+  return { success: true };
+}
+
 export function createNewBooking(input: {
   roomId: string;
   userId: string;
-  organizationId: string;
   startsAt: string;
   endsAt: string;
   comment?: string;
   totalPrice: number;
 }): { success: boolean; error?: string; booking?: Booking } {
+  const room = getRoomById(input.roomId);
+  if (!room) {
+    return { success: false, error: 'Помещение не найдено' };
+  }
+
   const startsAt = new Date(input.startsAt);
   const endsAt = new Date(input.endsAt);
 
@@ -94,7 +227,7 @@ export function createNewBooking(input: {
   const booking = dbCreateBooking({
     roomId: input.roomId,
     userId: input.userId,
-    organizationId: input.organizationId,
+    organizationId: room.organizationId,
     startsAt: input.startsAt,
     endsAt: input.endsAt,
     status: 'PENDING',
@@ -103,27 +236,18 @@ export function createNewBooking(input: {
     comment: input.comment,
   });
 
-  // Create notification for org owner
-  const org = getOrgById(input.organizationId);
-  if (org) {
-    createNotification({
-      userId: org.ownerId,
-      type: 'BOOKING_CREATED',
-      title: 'Новая заявка на бронирование',
-      message: `Получена новая заявка на бронирование помещения.`,
-    });
-  }
+  const renterName = getUserById(input.userId)?.name || 'Пользователь';
+  notifyOrgManagers(booking, 'BOOKING_CREATED', 'Новая заявка на аренду', `${renterName} отправил(а) заявку ${bookingLabel(booking)}.`);
 
   return { success: true, booking };
 }
 
 export function getOccupiedDays(roomId: string, year: number, month: number): Set<number> {
   const bookings = getBookingsByRoom(roomId);
-  const activeStatuses = ['PENDING', 'CONFIRMED', 'AWAITING_PAYMENT', 'PAID'];
   const occupiedDays = new Set<number>();
 
   bookings.forEach(b => {
-    if (!activeStatuses.includes(b.status)) return;
+    if (!isBookingActive(b)) return;
     const start = new Date(b.startsAt);
     const end = new Date(b.endsAt);
     

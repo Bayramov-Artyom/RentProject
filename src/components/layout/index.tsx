@@ -1,16 +1,18 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getCurrentUser, logout } from '../../lib/auth';
-import { getMembersByUser, getOrgById } from '../../lib/db';
-import { Building2, Menu, X, User, LogOut } from 'lucide-react';
+import { getMembersByUser, getNotificationsByUser } from '../../lib/db';
+import { useTheme } from '../../hooks/useTheme';
+import { Building2, Menu, X, LogOut, Bell, Moon, Sun } from 'lucide-react';
 
 export function Header() {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
+  const { isDark, toggle } = useTheme();
   const user = getCurrentUser();
   const navigate = useNavigate();
-  const members = user ? getMembersByUser(user.id) : [];
-  const org = members.length > 0 ? getOrgById(members[0].organizationId) : null;
+  const isOrgMember = user ? getMembersByUser(user.id).length > 0 : false;
+  const unreadCount = user ? getNotificationsByUser(user.id).filter(n => !n.readAt).length : 0;
 
   React.useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 10);
@@ -25,7 +27,7 @@ export function Header() {
   };
 
   return (
-    <header className={`sticky top-0 z-40 transition-all duration-500 ${scrolled ? 'glass shadow-lg shadow-[#0f1729]/5' : 'bg-white/80 backdrop-blur-md border-b border-[#e8e4dc]/50'}`}>
+    <header className={`sticky top-0 z-40 transition-all duration-500 ${scrolled ? 'glass shadow-lg shadow-[#0f1729]/5' : 'bg-white/80 dark:bg-[#0f1729]/80 backdrop-blur-md border-b border-[#e8e4dc]/50'}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-[72px]">
           <div className="flex items-center gap-10">
@@ -49,7 +51,7 @@ export function Header() {
                   <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-0 h-0.5 bg-[#d4a853] group-hover:w-4 transition-all duration-300 rounded-full" />
                 </Link>
               )}
-              {org && (
+              {isOrgMember && (
                 <Link to="/org" className="relative px-4 py-2 text-sm font-medium text-[#475569] hover:text-[#0f1729] transition-colors group">
                   Организация
                   <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-0 h-0.5 bg-[#d4a853] group-hover:w-4 transition-all duration-300 rounded-full" />
@@ -58,8 +60,25 @@ export function Header() {
             </nav>
           </div>
           <div className="hidden md:flex items-center gap-3">
+            <button
+              type="button"
+              onClick={toggle}
+              className="p-2 rounded-lg text-[#64748b] hover:text-[#0f1729] hover:bg-[#f4f1ea] transition-colors"
+              title={isDark ? 'Светлая тема' : 'Ночной режим'}
+              aria-label={isDark ? 'Включить светлую тему' : 'Включить ночной режим'}
+            >
+              {isDark ? <Sun className="w-5 h-5 text-[#d4a853]" /> : <Moon className="w-5 h-5" />}
+            </button>
             {user ? (
               <div className="flex items-center gap-3">
+                <Link to="/dashboard" className="relative p-2 rounded-lg text-[#64748b] hover:text-[#0f1729] hover:bg-[#f4f1ea] transition-colors" title="Уведомления">
+                  <Bell className="w-5 h-5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+                      {unreadCount}
+                    </span>
+                  )}
+                </Link>
                 <Link to="/dashboard" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg hover:bg-[#f4f1ea] transition-colors group">
                   <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#1e3a5f] to-[#0f1729] flex items-center justify-center text-white text-xs font-bold">
                     {user.name.charAt(0)}
@@ -77,9 +96,20 @@ export function Header() {
               </div>
             )}
           </div>
-          <button className="md:hidden p-2 rounded-lg hover:bg-[#f4f1ea] transition-colors" onClick={() => setMobileOpen(!mobileOpen)}>
-            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
+          <div className="flex md:hidden items-center gap-1">
+            <button
+              type="button"
+              onClick={toggle}
+              className="p-2 rounded-lg text-[#64748b] hover:bg-[#f4f1ea] transition-colors"
+              title={isDark ? 'Светлая тема' : 'Ночной режим'}
+              aria-label={isDark ? 'Включить светлую тему' : 'Включить ночной режим'}
+            >
+              {isDark ? <Sun className="w-5 h-5 text-[#d4a853]" /> : <Moon className="w-5 h-5" />}
+            </button>
+            <button className="p-2 rounded-lg hover:bg-[#f4f1ea] transition-colors" onClick={() => setMobileOpen(!mobileOpen)}>
+              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
         </div>
       </div>
       {mobileOpen && (
@@ -87,7 +117,7 @@ export function Header() {
           <div className="px-4 py-4 space-y-1">
             <Link to="/" className="block px-4 py-2.5 rounded-lg text-sm font-medium text-[#1e293b] hover:bg-[#f4f1ea]" onClick={() => setMobileOpen(false)}>Каталог</Link>
             {user && <Link to="/dashboard" className="block px-4 py-2.5 rounded-lg text-sm font-medium text-[#1e293b] hover:bg-[#f4f1ea]" onClick={() => setMobileOpen(false)}>Мои брони</Link>}
-            {org && <Link to="/org" className="block px-4 py-2.5 rounded-lg text-sm font-medium text-[#1e293b] hover:bg-[#f4f1ea]" onClick={() => setMobileOpen(false)}>Организация</Link>}
+            {isOrgMember && <Link to="/org" className="block px-4 py-2.5 rounded-lg text-sm font-medium text-[#1e293b] hover:bg-[#f4f1ea]" onClick={() => setMobileOpen(false)}>Организация</Link>}
             <div className="pt-2 border-t border-[#f4f1ea]">
               {user ? (
                 <>
@@ -123,7 +153,7 @@ export function Footer() {
             </div>
             <div className="font-bold text-lg">АрендаПро</div>
           </div>
-          <p className="text-sm text-white/50">© 2024 АрендаПро. Сервис аренды помещений для бизнеса.</p>
+          <p className="text-sm text-white/50">АрендаПро. Сервис аренды помещений для бизнеса.</p>
         </div>
       </div>
     </footer>

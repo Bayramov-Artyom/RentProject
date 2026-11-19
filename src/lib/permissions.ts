@@ -1,5 +1,5 @@
-import type { User, Room, OrganizationMember, Booking } from '../types';
-import { getMemberByOrgAndUser, getMembersByUser } from './db';
+import type { User, Room, Booking } from '../types';
+import { getMemberByOrgAndUser } from './db';
 
 export function canViewRoom(user: User | null, room: Room): boolean {
   if (room.visibility === 'PUBLIC') return true;
@@ -39,11 +39,6 @@ export function isOrgOwner(user: User | null, orgId: string): boolean {
   if (!user) return false;
   const member = getMemberByOrgAndUser(orgId, user.id);
   return member !== undefined && member.role === 'OWNER' && member.status === 'ACTIVE';
-}
-
-export function getUserOrg(userId: string): OrganizationMember | null {
-  const members = getMembersByUser(userId);
-  return members.length > 0 ? members[0] : null;
 }
 
 export function getUserOrgRole(userId: string, orgId: string): string | null {
