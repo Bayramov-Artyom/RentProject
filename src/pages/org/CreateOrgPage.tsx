@@ -12,14 +12,23 @@ export default function CreateOrgPage() {
   const [description, setDescription] = React.useState('');
   const [logo, setLogo] = React.useState('');
   const [error, setError] = React.useState('');
+  const [saving, setSaving] = React.useState(false);
 
   if (!user) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const result = createOrgWithOwner(user, { name, description, logo });
-    if (!result.success) { setError(result.error || 'Не удалось создать организацию'); return; }
-    navigate('/org');
+    if (saving) return;
+    setSaving(true);
+    setError('');
+    void createOrgWithOwner(user, { name, description, logo }).then((result) => {
+      if (!result.success) {
+        setError(result.error || 'Не удалось создать организацию');
+        setSaving(false);
+        return;
+      }
+      navigate('/org');
+    });
   };
 
   return (
@@ -44,7 +53,7 @@ export default function CreateOrgPage() {
           <Textarea label="Описание" value={description} onChange={e => setDescription(e.target.value)} rows={3} placeholder="Чем занимается организация, какие помещения сдаёт" />
           <Input label="URL логотипа" value={logo} onChange={e => setLogo(e.target.value)} placeholder="https://..." />
           {error && <div className="text-sm text-rose-600 bg-rose-50 border border-rose-100 p-2.5 rounded-lg">{error}</div>}
-          <Button type="submit" variant="gold">Создать организацию</Button>
+          <Button type="submit" variant="gold" disabled={saving}>{saving ? 'Создание...' : 'Создать организацию'}</Button>
         </form>
       </Card>
     </div>

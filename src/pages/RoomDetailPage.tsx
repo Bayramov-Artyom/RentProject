@@ -5,6 +5,7 @@ import { getCurrentUser } from '../lib/auth';
 import { canViewRoom, canCreateBooking } from '../lib/permissions';
 import { createNewBooking } from '../lib/booking';
 import { AvailabilityCalendar } from '../components/rooms/AvailabilityCalendar';
+import { RoomPhotoGallery } from '../components/rooms/RoomPhotoGallery';
 import { RoomReviews } from '../components/rooms/RoomReviews';
 import { StarRating } from '../components/rooms/StarRating';
 import { BookingForm } from '../components/bookings/BookingForm';
@@ -84,16 +85,15 @@ export default function RoomDetailPage() {
     if (!user) { navigate('/login'); return; }
     setSubmitting(true);
     setBookingError('');
-    setTimeout(() => {
-      const result = createNewBooking({
-        roomId: room.id, userId: user.id,
-        startsAt: data.startsAt, endsAt: data.endsAt.toISOString(),
-        comment: data.comment, totalPrice: data.totalPrice,
-      });
+    void createNewBooking({
+      roomId: room.id, userId: user.id,
+      startsAt: data.startsAt, endsAt: data.endsAt.toISOString(),
+      comment: data.comment, totalPrice: data.totalPrice,
+    }).then((result) => {
       if (result.success) setSuccess(true);
       else setBookingError(result.error || 'Не удалось отправить заявку');
       setSubmitting(false);
-    }, 500);
+    });
   };
 
   if (success) {
@@ -125,15 +125,7 @@ export default function RoomDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Main content */}
         <div className="lg:col-span-2 space-y-8 animate-fade-in-up">
-          {/* Photo */}
-          <div className="relative aspect-[16/10] rounded-2xl overflow-hidden bg-gradient-to-br from-[#1e3a5f] to-[#0f1729] shadow-xl shadow-[#0f1729]/10">
-            {room.photos && room.photos.length > 0 ? (
-              <img src={room.photos[0].url} alt={room.name} className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-white/40">Нет фото</div>
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0f1729]/40 via-transparent to-transparent" />
-          </div>
+          <RoomPhotoGallery variant="detail" photos={room.photos} alt={room.name} />
 
           {/* Info */}
           <div>

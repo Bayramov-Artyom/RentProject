@@ -1,6 +1,6 @@
 import React from 'react';
 import { getCurrentUser } from '../../lib/auth';
-import { getOrgById, getMembersByOrg, getUserById, createMember, updateMember, deleteMember, getUserByEmail } from '../../lib/db';
+import { getOrgById, getMembersByOrg, getUserById, inviteMember, updateMember, deleteMember } from '../../lib/db';
 import { isOrgOwner, canManageOrg } from '../../lib/permissions';
 import { getCurrentMembership } from '../../lib/org';
 import { Card, Badge, Button, Input, Select, Modal } from '../../components/ui';
@@ -26,20 +26,29 @@ export default function OrgEmployeesPage() {
 
   const orgMembers = getMembersByOrg(org.id);
 
-  const handleInvite = (e: React.FormEvent) => {
-    e.preventDefault(); setError('');
-    const existingUser = getUserByEmail(inviteEmail);
-    if (!existingUser) { setError('Пользователь с таким email не найден'); return; }
-    const existingMember = orgMembers.find(m => m.userId === existingUser.id);
-    if (existingMember) { setError('Этот пользователь уже участник организации'); return; }
-    createMember({ organizationId: org.id, userId: existingUser.id, role: inviteRole, invitedAt: new Date().toISOString(), joinedAt: new Date().toISOString(), status: 'ACTIVE' });
-    setShowInvite(false); setInviteEmail(''); setRefresh(r => r + 1);
+  const runMemberChange = (action: Promise<unknown>) => {
+    setError('');
+    void action.then(() => setRefresh(r => r + 1)).catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : 'Не удалось сохранить изменения');
+    });
   };
 
-  const handleChangeRole = (memberId: string, newRole: OrgRole) => { updateMember(memberId, { role: newRole }); setRefresh(r => r + 1); };
-  const handleBlock = (memberId: string) => { updateMember(memberId, { status: 'BLOCKED' }); setRefresh(r => r + 1); };
-  const handleUnblock = (memberId: string) => { updateMember(memberId, { status: 'ACTIVE' }); setRefresh(r => r + 1); };
-  const handleDelete = (memberId: string) => { deleteMember(memberId); setRefresh(r => r + 1); };
+  const handleInvite = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    void inviteMember(org.id, inviteEmail, inviteRole).then(() => {
+      setShowInvite(false);
+      setInviteEmail('');
+      setRefresh(r => r + 1);
+    }).catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : 'Не удалось пригласить сотрудника');
+    });
+  };
+
+  const handleChangeRole = (memberId: string, newRole: OrgRole) => { runMemberChange(updateMember(memberId, { role: newRole })); };
+  const handleBlock = (memberId: string) => { runMemberChange(updateMember(memberId, { status: 'BLOCKED' })); };
+  const handleUnblock = (memberId: string) => { runMemberChange(updateMember(memberId, { status: 'ACTIVE' })); };
+  const handleDelete = (memberId: string) => { runMemberChange(deleteMember(memberId)); };
 
   return (
     <div>
@@ -49,6 +58,8 @@ export default function OrgEmployeesPage() {
           <UserPlus className="w-4 h-4 mr-1" /> Пригласить
         </Button>
       </div>
+
+      {error && !showInvite && <div className="mb-4 text-sm text-rose-600 bg-rose-50 border border-rose-100 p-2.5 rounded-lg">{error}</div>}
 
       <div className="space-y-3">
         {orgMembers.map((member, i) => {

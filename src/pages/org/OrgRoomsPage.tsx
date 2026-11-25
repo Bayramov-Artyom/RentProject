@@ -7,14 +7,17 @@ import { getCurrentMembership } from '../../lib/org';
 import { Card, Badge, Button, Input, Select, Textarea, Modal } from '../../components/ui';
 import { ROOM_TYPE_LABELS, RENT_TYPE_LABELS, VISIBILITY_LABELS } from '../../types';
 import type { Room, RoomType, RentType, RoomVisibility } from '../../types';
-import { formatPrice, generateSlug } from '../../lib/utils';
-import { Plus, Edit, Power, Eye, ExternalLink } from 'lucide-react';
+import { cn, formatPrice, generateSlug } from '../../lib/utils';
+import { Plus, Edit, Power, Eye, ExternalLink, Trash2, ImagePlus } from 'lucide-react';
+
+const MAX_ROOM_PHOTOS = 8;
 
 export default function OrgRoomsPage() {
   const user = getCurrentUser();
   const navigate = React.useMemo(() => null, []);
   const [showForm, setShowForm] = React.useState(false);
   const [editRoom, setEditRoom] = React.useState<Room | null>(null);
+  const [error, setError] = React.useState('');
   const [, setRefresh] = React.useState(0);
 
   if (!user) return null;
@@ -24,8 +27,12 @@ export default function OrgRoomsPage() {
   const { canManage } = canManageOrg(user, org.id);
   const rooms = getRoomsByOrg(org.id);
 
-  const handleDeactivate = (roomId: string) => { updateRoom(roomId, { status: 'INACTIVE' }); setRefresh(r => r + 1); };
-  const handleActivate = (roomId: string) => { updateRoom(roomId, { status: 'ACTIVE' }); setRefresh(r => r + 1); };
+  const changeStatus = (roomId: string, status: 'ACTIVE' | 'INACTIVE') => {
+    setError('');
+    void updateRoom(roomId, { status }).then(() => setRefresh(r => r + 1)).catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : 'Не удалось обновить помещение');
+    });
+  };
 
   return (
     <div>
@@ -37,6 +44,7 @@ export default function OrgRoomsPage() {
           </Button>
         )}
       </div>
+      {error && <div className="mb-4 text-sm text-rose-600 bg-rose-50 border border-rose-100 p-2.5 rounded-lg">{error}</div>}
 
       <div className="space-y-3">
         {rooms.map((room, i) => (
@@ -70,11 +78,11 @@ export default function OrgRoomsPage() {
                     <Edit className="w-4 h-4" />
                   </button>
                   {room.status === 'ACTIVE' ? (
-                    <button onClick={() => handleDeactivate(room.id)} className="w-9 h-9 flex items-center justify-center rounded-lg text-[#64748b] hover:text-rose-600 hover:bg-rose-50 transition-all" title="Деактивировать">
+                    <button onClick={() => changeStatus(room.id, 'INACTIVE')} className="w-9 h-9 flex items-center justify-center rounded-lg text-[#64748b] hover:text-rose-600 hover:bg-rose-50 transition-all" title="Деактивировать">
                       <Power className="w-4 h-4" />
                     </button>
                   ) : (
-                    <button onClick={() => handleActivate(room.id)} className="w-9 h-9 flex items-center justify-center rounded-lg text-[#64748b] hover:text-emerald-600 hover:bg-emerald-50 transition-all" title="Активировать">
+                    <button onClick={() => changeStatus(room.id, 'ACTIVE')} className="w-9 h-9 flex items-center justify-center rounded-lg text-[#64748b] hover:text-emerald-600 hover:bg-emerald-50 transition-all" title="Активировать">
                       <Eye className="w-4 h-4" />
                     </button>
                   )}
@@ -114,7 +122,11 @@ function RoomFormModal({ isOpen, onClose, room, orgId, onSave }: {
   const [capacity, setCapacity] = React.useState(String(room?.capacity || ''));
   const [area, setArea] = React.useState(String(room?.area || ''));
   const [minDuration, setMinDuration] = React.useState(String(room?.minBookingDuration || '60'));
-  const [photoUrl, setPhotoUrl] = React.useState(room?.photos?.[0]?.url || '');  const [error, setError] = React.useState('');
+  const [photoUrls, setPhotoUrls] = React.useState<string[]>(
+    room?.photos?.length ? room.photos.map((photo) => photo.url) : [''],
+  );
+  const [error, setError] = React.useState('');
+  const [saving, setSaving] = React.useState(false);
 
   React.useEffect(() => {
     if (room) {
@@ -122,15 +134,39 @@ function RoomFormModal({ isOpen, onClose, room, orgId, onSave }: {
       setRoomType(room.roomType); setVisibility(room.visibility); setRentType(room.rentType);
       setPrice(String(room.pricePerHour || room.pricePerDay || room.pricePerWeek || room.pricePerMonth || ''));
       setCapacity(String(room.capacity)); setArea(String(room.area || '')); setMinDuration(String(room.minBookingDuration));
-      setPhotoUrl(room.photos?.[0]?.url || '');
+      setPhotoUrls(room.photos?.length ? room.photos.map((photo) => photo.url) : ['']);
     }
   }, [room]);
 
+  const updatePhotoUrl = (index: number, value: string) => {
+    setPhotoUrls((current) => current.map((url, i) => (i === index ? value : url)));
+  };
+
+  const addPhotoField = () => {
+    setPhotoUrls((current) => (current.length >= MAX_ROOM_PHOTOS ? current : [...current, '']));
+  };
+
+  const removePhotoField = (index: number) => {
+    setPhotoUrls((current) => {
+      const next = current.filter((_, i) => i !== index);
+      return next.length > 0 ? next : [''];
+    });
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault(); setError('');
+    if (saving) return;
     if (!name || name.length < 3) { setError('Название должно содержать минимум 3 символа'); return; }
     if (!address) { setError('Укажите адрес'); return; }
     if (!capacity || Number(capacity) < 1) { setError('Укажите вместимость'); return; }
+
+    const cleanedPhotos = photoUrls.map((url) => url.trim()).filter(Boolean);
+    for (const url of cleanedPhotos) {
+      if (!/^https?:\/\//i.test(url)) {
+        setError('Ссылка на фото должна начинаться с http:// или https://');
+        return;
+      }
+    }
 
     const priceNum = Number(price) || 0;
     const priceData: Partial<Room> = {};
@@ -140,13 +176,23 @@ function RoomFormModal({ isOpen, onClose, room, orgId, onSave }: {
     else priceData.pricePerMonth = priceNum;
 
     const roomData = {
-      organizationId: orgId, name, slug: room?.slug || generateSlug(name), description, address, city,      capacity: Number(capacity), area: area ? Number(area) : undefined, roomType, visibility, rentType,
+      organizationId: orgId, name, slug: room?.slug || generateSlug(name), description, address, city,
+      capacity: Number(capacity), area: area ? Number(area) : null, roomType, visibility, rentType,
       ...priceData, currency: 'RUB', minBookingDuration: Number(minDuration), status: 'ACTIVE' as const,
-      photos: photoUrl ? [{ id: Math.random().toString(36), roomId: '', url: photoUrl, sortOrder: 0, createdAt: new Date().toISOString() }] : [],
+      photos: cleanedPhotos.map((url, sortOrder) => ({
+        id: Math.random().toString(36),
+        roomId: room?.id || '',
+        url,
+        sortOrder,
+        createdAt: new Date().toISOString(),
+      })),
     };
-    if (room) updateRoom(room.id, roomData);
-    else createRoom(roomData as any);
-    onSave();
+    setSaving(true);
+    const action = room ? updateRoom(room.id, roomData) : createRoom(roomData);
+    void action.then(() => onSave()).catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : 'Не удалось сохранить помещение');
+      setSaving(false);
+    });
   };
 
   const priceLabel = rentType === 'HOURLY' ? 'Цена за час (₽)' : rentType === 'DAILY' ? 'Цена за день (₽)' : rentType === 'WEEKLY' ? 'Цена за неделю (₽)' : 'Цена за месяц (₽)';
@@ -172,11 +218,55 @@ function RoomFormModal({ isOpen, onClose, room, orgId, onSave }: {
           <Input label="Площадь (м²)" type="number" value={area} onChange={e => setArea(e.target.value)} min={0} />
           <Input label="Мин. время (мин)" type="number" value={minDuration} onChange={e => setMinDuration(e.target.value)} min={15} />
         </div>
-        <Input label="URL фото" value={photoUrl} onChange={e => setPhotoUrl(e.target.value)} placeholder="https://..." />
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <label className="text-sm font-medium text-[#334155]">Фотографии</label>
+            <span className="text-xs text-[#94a3b8]">{photoUrls.filter((url) => url.trim()).length}/{MAX_ROOM_PHOTOS}</span>
+          </div>
+          {photoUrls.map((url, index) => (
+            <div key={index} className={cn('flex gap-2', index === 0 ? 'items-end' : 'items-center')}>
+              <div className="flex-1">
+                <Input
+                  label={index === 0 ? 'URL фото' : undefined}
+                  value={url}
+                  onChange={(e) => updatePhotoUrl(index, e.target.value)}
+                  placeholder={`https://... (фото ${index + 1})`}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => removePhotoField(index)}
+                className="w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-lg text-rose-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                title="Удалить фото"
+                aria-label={`Удалить фото ${index + 1}`}
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+          {photoUrls.length < MAX_ROOM_PHOTOS && (
+            <button
+              type="button"
+              onClick={addPhotoField}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1e3a5f] hover:text-[#d4a853] transition-colors"
+            >
+              <ImagePlus className="w-4 h-4" /> Добавить ещё фото
+            </button>
+          )}
+          {photoUrls.some((url) => url.trim()) && (
+            <div className="grid grid-cols-4 gap-2 pt-1">
+              {photoUrls.filter((url) => url.trim()).map((url, index) => (
+                <div key={`${url}-${index}`} className="aspect-[4/3] rounded-lg overflow-hidden border border-[#e8e4dc] bg-[#f4f1ea]">
+                  <img src={url} alt={`Превью ${index + 1}`} className="w-full h-full object-cover" />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
         {error && <div className="text-sm text-rose-600 bg-rose-50 border border-rose-100 p-2.5 rounded-lg">{error}</div>}
         <div className="flex gap-3 justify-end pt-2">
           <Button type="button" variant="secondary" onClick={onClose}>Отмена</Button>
-          <Button type="submit" variant="gold">{room ? 'Сохранить' : 'Создать'}</Button>
+          <Button type="submit" variant="gold" disabled={saving}>{saving ? 'Сохранение...' : room ? 'Сохранить' : 'Создать'}</Button>
         </div>
       </form>
     </Modal>

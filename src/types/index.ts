@@ -20,7 +20,7 @@ export type ReviewSort = 'newest' | 'highest' | 'lowest';
 export interface User {
   id: string;
   email: string;
-  passwordHash: string;
+  passwordHash?: string;
   name: string;
   phone?: string;
   role: GlobalRole;

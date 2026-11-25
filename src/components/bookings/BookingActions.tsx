@@ -23,14 +23,28 @@ export function BookingActions({ booking, user, onChange }: BookingActionsProps)
   const [paymentMethod, setPaymentMethod] = React.useState<PaymentMethod>(booking.paymentMethod || 'BANK_TRANSFER');
   const [paymentInstructions, setPaymentInstructions] = React.useState(booking.paymentInstructions || '');
   const [error, setError] = React.useState('');
+  const [pending, setPending] = React.useState(false);
+  const pendingRef = React.useRef(false);
 
   if (!isBookingActive(booking)) return null;
 
   const needsPayment = booking.totalPrice > 0;
 
-  const run = (result: ActionResult) => {
-    if (!result.success) { setError(result.error || 'Не удалось выполнить действие'); return; }
-    setError(''); setModal(null); onChange();
+  const run = (result: Promise<ActionResult>) => {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
+    setPending(true);
+    void result.then((resolved) => {
+      if (!resolved.success) { setError(resolved.error || 'Не удалось выполнить действие'); return; }
+      setError('');
+      setModal(null);
+      onChange();
+    }).catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : 'Не удалось выполнить действие');
+    }).finally(() => {
+      pendingRef.current = false;
+      setPending(false);
+    });
   };
 
   const openModal = (name: 'reject' | 'payment' | 'paid') => { setError(''); setModal(name); };
@@ -45,36 +59,36 @@ export function BookingActions({ booking, user, onChange }: BookingActionsProps)
       <div className="flex flex-wrap items-center gap-2">
         {booking.status === 'PENDING' && (
           <>
-            <Button size="sm" onClick={() => run(confirmBooking(user, booking.id))}>
+            <Button size="sm" disabled={pending} onClick={() => run(confirmBooking(user, booking.id))}>
               <Check className="w-3.5 h-3.5 mr-1" /> Подтвердить
             </Button>
             {needsPayment && (
-              <Button size="sm" variant="outline" onClick={() => openModal('payment')}>
+              <Button size="sm" variant="outline" disabled={pending} onClick={() => openModal('payment')}>
                 <CreditCard className="w-3.5 h-3.5 mr-1" /> Подтвердить и запросить оплату
               </Button>
             )}
-            <Button size="sm" variant="danger" onClick={() => openModal('reject')}>
+            <Button size="sm" variant="danger" disabled={pending} onClick={() => openModal('reject')}>
               <X className="w-3.5 h-3.5 mr-1" /> Отклонить
             </Button>
           </>
         )}
         {booking.status === 'CONFIRMED' && needsPayment && (
           <>
-            <Button size="sm" variant="outline" onClick={() => openModal('payment')}>
+            <Button size="sm" variant="outline" disabled={pending} onClick={() => openModal('payment')}>
               <CreditCard className="w-3.5 h-3.5 mr-1" /> Запросить оплату
             </Button>
-            <Button size="sm" variant="gold" onClick={() => openModal('paid')}>Отметить оплаченной</Button>
+            <Button size="sm" variant="gold" disabled={pending} onClick={() => openModal('paid')}>Отметить оплаченной</Button>
           </>
         )}
         {booking.status === 'AWAITING_PAYMENT' && (
-          <Button size="sm" variant="gold" onClick={() => openModal('paid')}>
+          <Button size="sm" variant="gold" disabled={pending} onClick={() => openModal('paid')}>
             <CreditCard className="w-3.5 h-3.5 mr-1" /> Отметить оплаченной
           </Button>
         )}
         {canCompleteBooking(booking) && (
-          <Button size="sm" variant="secondary" onClick={() => run(completeBooking(user, booking.id))}>Завершить</Button>
+          <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(completeBooking(user, booking.id))}>Завершить</Button>
         )}
-        <Button size="sm" variant="ghost" onClick={() => run(cancelBookingByOrg(user, booking.id))}>Отменить</Button>
+        <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(cancelBookingByOrg(user, booking.id))}>Отменить</Button>
       </div>
       {!modal && errorBox}
 
@@ -83,7 +97,7 @@ export function BookingActions({ booking, user, onChange }: BookingActionsProps)
         <div className="mt-4">{errorBox}</div>
         <div className="flex gap-3 justify-end mt-4">
           <Button variant="secondary" onClick={closeModal}>Отмена</Button>
-          <Button variant="danger" onClick={() => run(rejectBooking(user, booking.id, rejectReason))}>Отклонить</Button>
+          <Button variant="danger" disabled={pending} onClick={() => run(rejectBooking(user, booking.id, rejectReason))}>Отклонить</Button>
         </div>
       </Modal>
 
@@ -98,7 +112,7 @@ export function BookingActions({ booking, user, onChange }: BookingActionsProps)
           {errorBox}
           <div className="flex gap-3 justify-end">
             <Button variant="secondary" onClick={closeModal}>Отмена</Button>
-            <Button variant="gold" onClick={() => run(requestPayment(user, booking.id, paymentMethod, paymentInstructions))}>Запросить оплату</Button>
+            <Button variant="gold" disabled={pending} onClick={() => run(requestPayment(user, booking.id, paymentMethod, paymentInstructions))}>Запросить оплату</Button>
           </div>
         </div>
       </Modal>
@@ -112,7 +126,7 @@ export function BookingActions({ booking, user, onChange }: BookingActionsProps)
           {errorBox}
           <div className="flex gap-3 justify-end">
             <Button variant="secondary" onClick={closeModal}>Отмена</Button>
-            <Button variant="gold" onClick={() => run(markBookingPaid(user, booking.id, paymentMethod))}>Подтвердить оплату</Button>
+            <Button variant="gold" disabled={pending} onClick={() => run(markBookingPaid(user, booking.id, paymentMethod))}>Подтвердить оплату</Button>
           </div>
         </div>
       </Modal>

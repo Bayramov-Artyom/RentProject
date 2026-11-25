@@ -1,7 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Header, Footer } from './components/layout';
-import { seedDatabase, isInitialized } from './lib/db';
+import { loadState, subscribe } from './lib/db';
 import { isAuthenticated } from './lib/auth';
 
 // Pages
@@ -26,11 +26,62 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 function App() {
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState('');
+  const [, setVersion] = useState(0);
+
+  useEffect(() => subscribe(() => setVersion((version) => version + 1)), []);
+
   useEffect(() => {
-    if (!isInitialized()) {
-      seedDatabase();
-    }
+    let alive = true;
+    loadState()
+      .then(() => { if (alive) setReady(true); })
+      .catch((err: unknown) => {
+        if (alive) setError(err instanceof Error ? err.message : 'Не удалось загрузить данные');
+      });
+    return () => { alive = false; };
   }, []);
+
+  useEffect(() => {
+    const onFocus = () => {
+      void loadState()
+        .then(() => { setReady(true); setError(''); })
+        .catch(() => undefined);
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
+
+  if (error && !ready) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-6 bg-[var(--page-bg)] text-[var(--page-fg)]">
+        <div className="max-w-md text-center">
+          <h1 className="text-xl font-bold mb-2">Сервер недоступен</h1>
+          <p className="text-sm opacity-80 mb-4">{error}</p>
+          <button
+            type="button"
+            className="btn-gold px-5 py-2 rounded-lg text-sm"
+            onClick={() => {
+              setError('');
+              void loadState()
+                .then(() => setReady(true))
+                .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Не удалось загрузить данные'));
+            }}
+          >
+            Повторить
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!ready) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[var(--page-bg)] text-[var(--page-fg)]">
+        Загрузка…
+      </div>
+    );
+  }
 
   return (
     <HashRouter>

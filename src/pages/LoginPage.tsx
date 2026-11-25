@@ -22,28 +22,31 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     setLoading(true);
-    setTimeout(() => {
-      const result = login(email, password);
+    void login(email, password).then((result) => {
       if (result.success) {
         navigate('/dashboard');
         window.location.reload();
-      } else {
-        setError(result.error || 'Ошибка входа');
+        return;
       }
+      setError(result.error || 'Ошибка входа');
       setLoading(false);
-    }, 300);
+    });
   };
 
   const handleDemoLogin = (demoEmail: string, demoPassword: string) => {
     setEmail(demoEmail);
     setPassword(demoPassword);
-    setTimeout(() => {
-      const result = login(demoEmail, demoPassword);
+    setError('');
+    setLoading(true);
+    void login(demoEmail, demoPassword).then((result) => {
       if (result.success) {
         navigate('/dashboard');
         window.location.reload();
+        return;
       }
-    }, 100);
+      setError(result.error || 'Ошибка входа');
+      setLoading(false);
+    });
   };
 
   return (

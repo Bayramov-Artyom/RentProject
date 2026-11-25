@@ -421,3 +421,31 @@ html.dark .to-red-50 { --tw-gradient-to: rgba(127, 29, 29, 0.2) !important; }
 html.dark .from-emerald-50 { --tw-gradient-from: rgba(6, 78, 59, 0.25) !important; }
 html.dark .to-emerald-100 { --tw-gradient-to: rgba(6, 95, 70, 0.3) !important; }
 
+/* Галерея помещений (Swiper) */
+.room-photo-gallery .swiper {
+  height: 100%;
+  width: 100%;
+}
+.room-photo-gallery .swiper-slide {
+  height: 100%;
+}
+.room-photo-gallery .swiper-pagination {
+  bottom: 10px !important;
+  z-index: 2;
+}
+.room-photo-gallery .swiper-pagination-bullet {
+  width: 7px;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.55);
+  opacity: 1;
+}
+.room-photo-gallery .swiper-pagination-bullet-active {
+  background: #d4a853;
+  width: 18px;
+  border-radius: 999px;
+}
+.room-photo-gallery .swiper-button-prev,
+.room-photo-gallery .swiper-button-next {
+  display: none;
+}
+

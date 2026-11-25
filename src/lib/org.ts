@@ -1,6 +1,5 @@
 import type { Organization, OrganizationMember, User } from '../types';
-import { createMember, createOrganization, getMembersByUser, getOrganizations } from './db';
-import { generateSlug } from './utils';
+import { createOrganization, getMembersByUser } from './db';
 
 const CURRENT_ORG_KEY = 'rent_current_org';
 
@@ -16,35 +15,24 @@ export function setCurrentOrg(orgId: string): void {
   localStorage.setItem(CURRENT_ORG_KEY, orgId);
 }
 
-export function createOrgWithOwner(
+export async function createOrgWithOwner(
   user: User,
   input: { name: string; description?: string; logo?: string },
-): { success: boolean; error?: string; organization?: Organization } {
+): Promise<{ success: boolean; error?: string; organization?: Organization }> {
   const name = input.name.trim();
   if (name.length < 2) {
     return { success: false, error: 'Название организации должно содержать минимум 2 символа' };
   }
 
-  const orgs = getOrganizations();
-  if (orgs.some(o => o.name.toLowerCase() === name.toLowerCase())) {
-    return { success: false, error: 'Организация с таким названием уже существует' };
+  try {
+    const organization = await createOrganization({
+      name,
+      description: input.description?.trim() || undefined,
+      logo: input.logo?.trim() || undefined,
+    });
+    setCurrentOrg(organization.id);
+    return { success: true, organization };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Не удалось создать организацию' };
   }
-
-  const baseSlug = generateSlug(name) || 'org';
-  let slug = baseSlug;
-  for (let i = 2; orgs.some(o => o.slug === slug); i++) slug = `${baseSlug}-${i}`;
-
-  const organization = createOrganization({
-    name,
-    slug,
-    description: input.description?.trim() || undefined,
-    logo: input.logo?.trim() || undefined,
-    ownerId: user.id,
-  });
-
-  const now = new Date().toISOString();
-  createMember({ organizationId: organization.id, userId: user.id, role: 'OWNER', invitedAt: now, joinedAt: now, status: 'ACTIVE' });
-  setCurrentOrg(organization.id);
-
-  return { success: true, organization };
 }

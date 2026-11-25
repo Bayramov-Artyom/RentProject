@@ -16,16 +16,15 @@ export default function RegisterPage() {
     e.preventDefault();
     setError('');
     setLoading(true);
-    setTimeout(() => {
-      const result = register(name, email, password);
+    void register(name, email, password).then((result) => {
       if (result.success) {
         navigate('/dashboard');
         window.location.reload();
-      } else {
-        setError(result.error || 'Ошибка регистрации');
+        return;
       }
+      setError(result.error || 'Ошибка регистрации');
       setLoading(false);
-    }, 300);
+    });
   };
 
   return (

@@ -21,9 +21,10 @@ export function Header() {
   }, []);
 
   const handleLogout = () => {
-    logout();
-    navigate('/');
-    window.location.reload();
+    void logout().finally(() => {
+      navigate('/');
+      window.location.reload();
+    });
   };
 
   return (

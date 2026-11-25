@@ -1,6 +1,6 @@
 import type { Booking, Review, ReviewRating, ReviewSort, User } from '../types';
 import {
-  createReview as dbCreateReview,
+  apiRequest,
   getBookingsByUser,
   getReviewByBooking,
   getReviewsByRoom,
@@ -44,13 +44,13 @@ export function sortReviews(reviews: Review[], sort: ReviewSort): Review[] {
   }
 }
 
-export function createRoomReview(input: {
+export async function createRoomReview(input: {
   roomId: string;
   userId: string;
   bookingId: string;
   rating: number;
   text: string;
-}): { success: boolean; error?: string; review?: Review } {
+}): Promise<{ success: boolean; error?: string; review?: Review }> {
   const booking = getBookingsByUser(input.userId).find(b => b.id === input.bookingId);
   if (!booking || booking.roomId !== input.roomId || booking.userId !== input.userId) {
     return { success: false, error: 'Заявка не найдена' };
@@ -72,12 +72,18 @@ export function createRoomReview(input: {
     return { success: false, error: 'Отзыв не должен быть длиннее 1000 символов' };
   }
 
-  const review = dbCreateReview({
-    roomId: input.roomId,
-    userId: input.userId,
-    bookingId: input.bookingId,
-    rating,
-    text,
-  });
-  return { success: true, review };
+  try {
+    const data = await apiRequest('/api/reviews', {
+      method: 'POST',
+      body: JSON.stringify({
+        roomId: input.roomId,
+        bookingId: input.bookingId,
+        rating,
+        text,
+      }),
+    }, 'write');
+    return { success: true, review: data.review };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Не удалось сохранить отзыв' };
+  }
 }

@@ -25,6 +25,7 @@ export function RoomReviews({ roomId, user }: RoomReviewsProps) {
   const [text, setText] = React.useState('');
   const [error, setError] = React.useState('');
   const [showForm, setShowForm] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
   const [, setRefresh] = React.useState(0);
 
   const reviews = sortReviews(getReviewsByRoom(roomId), sort);
@@ -34,20 +35,23 @@ export function RoomReviews({ roomId, user }: RoomReviewsProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || reviewable.length === 0) return;
+    if (!user || reviewable.length === 0 || saving) return;
     setError('');
-    const result = createRoomReview({
+    setSaving(true);
+    void createRoomReview({
       roomId,
       userId: user.id,
       bookingId: reviewable[0].id,
       rating,
       text,
+    }).then((result) => {
+      if (!result.success) { setError(result.error || 'Не удалось сохранить отзыв'); setSaving(false); return; }
+      setRating(0);
+      setText('');
+      setShowForm(false);
+      setSaving(false);
+      setRefresh(r => r + 1);
     });
-    if (!result.success) { setError(result.error || 'Не удалось сохранить отзыв'); return; }
-    setRating(0);
-    setText('');
-    setShowForm(false);
-    setRefresh(r => r + 1);
   };
 
   return (
@@ -104,7 +108,7 @@ export function RoomReviews({ roomId, user }: RoomReviewsProps) {
           {error && <div className="mt-3 text-sm text-rose-600 bg-rose-50 border border-rose-100 p-2.5 rounded-lg">{error}</div>}
           <div className="flex gap-3 justify-end mt-4">
             <Button type="button" variant="secondary" onClick={() => { setShowForm(false); setError(''); }}>Отмена</Button>
-            <Button type="submit" variant="gold">Отправить отзыв</Button>
+            <Button type="submit" variant="gold" disabled={saving}>{saving ? 'Отправка...' : 'Отправить отзыв'}</Button>
           </div>
         </form>
       )}

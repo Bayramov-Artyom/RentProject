@@ -35,10 +35,11 @@ export default function DashboardPage() {
   const unreadCount = notifications.filter(n => !n.readAt).length;
 
   const handleCancel = (bookingId: string) => {
-    const result = cancelBookingByUser(user, bookingId);
-    if (!result.success) { setCancelError(result.error || 'Не удалось отменить заявку'); return; }
-    setCancelModal(null);
-    setRefresh(r => r + 1);
+    void cancelBookingByUser(user, bookingId).then((result) => {
+      if (!result.success) { setCancelError(result.error || 'Не удалось отменить заявку'); return; }
+      setCancelModal(null);
+      setRefresh(r => r + 1);
+    });
   };
 
   const openOrg = (orgId: string) => {
@@ -47,8 +48,7 @@ export default function DashboardPage() {
   };
 
   const handleMarkRead = (notifId: string) => {
-    markNotificationRead(notifId);
-    setRefresh(r => r + 1);
+    void markNotificationRead(notifId).then(() => setRefresh(r => r + 1));
   };
 
   return (
