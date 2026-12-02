@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { Link } from 'react-router-dom';
 import { Navigation, Pagination, A11y } from 'swiper/modules';
 import { Swiper, SwiperSlide } from 'swiper/react';
@@ -50,8 +50,8 @@ export function RoomPhotoGallery({
   return (
     <div
       className={cn(
-        'room-photo-gallery relative overflow-hidden bg-gradient-to-br from-[#1e3a5f] to-[#0f1729]',
-        isCard ? 'aspect-[4/3]' : 'aspect-[16/10] rounded-2xl shadow-xl shadow-[#0f1729]/10',
+        'room-photo-gallery relative overflow-hidden bg-[#1a1a1a]',
+        isCard ? 'aspect-[4/3]' : 'aspect-[16/10] shadow-xl shadow-[#0f1729]/10',
         className,
       )}
     >
@@ -87,7 +87,7 @@ export function RoomPhotoGallery({
       </Swiper>
 
       {!isCard && (
-        <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-t from-[#0f1729]/40 via-transparent to-transparent" />
+        <div className="pointer-events-none absolute inset-0 z-[1] bg-[#0f1729]/25" />
       )}
 
       {hasMany && (

@@ -62,7 +62,7 @@ export function generateSlug(text: string): string {
 export function hashPassword(password: string): string {
   // Simple hash for client-side demo (in real app use bcrypt on server)
   let hash = 0;
-  const str = password + 'rent_app_salt_2024';
+  const str = password + 'rentslot_salt_2024';
   for (let i = 0; i < str.length; i++) {
     const char = str.charCodeAt(i);
     hash = ((hash << 5) - hash) + char;

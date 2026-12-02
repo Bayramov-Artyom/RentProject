@@ -1,18 +1,19 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { getCurrentUser, logout } from '../../lib/auth';
-import { getMembersByUser, getNotificationsByUser } from '../../lib/db';
+import { currentUser, logout } from '../../lib/auth';
+import { userMemberships, userNotifications } from '../../lib/db';
+import { isSiteAdmin } from '../../lib/permissions';
 import { useTheme } from '../../hooks/useTheme';
-import { Building2, Menu, X, LogOut, Bell, Moon, Sun } from 'lucide-react';
+import { Building2, Menu, X, LogOut, Bell, Moon, Sun, Shield } from 'lucide-react';
 
 export function Header() {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
   const { isDark, toggle } = useTheme();
-  const user = getCurrentUser();
+  const user = currentUser();
   const navigate = useNavigate();
-  const isOrgMember = user ? getMembersByUser(user.id).length > 0 : false;
-  const unreadCount = user ? getNotificationsByUser(user.id).filter(n => !n.readAt).length : 0;
+  const isOrgMember = user ? userMemberships(user.id).length > 0 : false;
+  const unreadCount = user ? userNotifications(user.id).filter(n => !n.readAt).length : 0;
 
   React.useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 10);
@@ -28,18 +29,17 @@ export function Header() {
   };
 
   return (
-    <header className={`sticky top-0 z-40 transition-all duration-500 ${scrolled ? 'glass shadow-lg shadow-[#0f1729]/5' : 'bg-white/80 dark:bg-[#0f1729]/80 backdrop-blur-md border-b border-[#e8e4dc]/50'}`}>
+    <header className={`sticky top-0 z-40 transition-all duration-500 ${scrolled ? 'glass shadow-lg shadow-[#0f1729]/5' : 'bg-white/80 dark:bg-[#192232]/90 backdrop-blur-md border-b border-[#e8e4dc]/50'}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-[72px]">
           <div className="flex items-center gap-10">
             <Link to="/" className="flex items-center gap-2.5 group">
               <div className="relative">
-                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#0f1729] to-[#1e3a5f] flex items-center justify-center shadow-md shadow-[#0f1729]/20 group-hover:shadow-lg group-hover:shadow-[#d4a853]/20 transition-all duration-300">
+                <div className="w-9 h-9 bg-[var(--btn-bg)] border border-[var(--btn-border)] flex items-center justify-center transition-colors duration-200">
                   <Building2 className="w-5 h-5 text-[#d4a853]" />
                 </div>
-                <div className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#d4a853] opacity-0 group-hover:opacity-100 transition-opacity" />
               </div>
-              <span className="text-lg font-bold text-[#0f1729] leading-none tracking-tight">АрендаПро</span>
+              <span className="text-lg font-bold text-[#0f1729] leading-none tracking-tight">RentSlot</span>
             </Link>
             <nav className="hidden md:flex items-center gap-1">
               <Link to="/" className="relative px-4 py-2 text-sm font-medium text-[#475569] hover:text-[#0f1729] transition-colors group">
@@ -55,6 +55,12 @@ export function Header() {
               {isOrgMember && (
                 <Link to="/org" className="relative px-4 py-2 text-sm font-medium text-[#475569] hover:text-[#0f1729] transition-colors group">
                   Организация
+                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-0 h-0.5 bg-[#d4a853] group-hover:w-4 transition-all duration-300 rounded-full" />
+                </Link>
+              )}
+              {isSiteAdmin(user) && (
+                <Link to="/admin" className="relative px-4 py-2 text-sm font-medium text-[#475569] hover:text-[#0f1729] transition-colors group inline-flex items-center gap-1.5">
+                  <Shield className="w-3.5 h-3.5 text-[#d4a853]" /> Админ
                   <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-0 h-0.5 bg-[#d4a853] group-hover:w-4 transition-all duration-300 rounded-full" />
                 </Link>
               )}
@@ -81,7 +87,7 @@ export function Header() {
                   )}
                 </Link>
                 <Link to="/dashboard" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg hover:bg-[#f4f1ea] transition-colors group">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#1e3a5f] to-[#0f1729] flex items-center justify-center text-white text-xs font-bold">
+                  <div className="w-8 h-8 bg-[var(--btn-bg)] text-[var(--btn-fg)] border border-[var(--btn-border)] flex items-center justify-center text-xs font-bold">
                     {user.name.charAt(0)}
                   </div>
                   <span className="text-sm font-medium text-[#1e293b] group-hover:text-[#0f1729]">{user.name.split(' ')[0]}</span>
@@ -119,6 +125,7 @@ export function Header() {
             <Link to="/" className="block px-4 py-2.5 rounded-lg text-sm font-medium text-[#1e293b] hover:bg-[#f4f1ea]" onClick={() => setMobileOpen(false)}>Каталог</Link>
             {user && <Link to="/dashboard" className="block px-4 py-2.5 rounded-lg text-sm font-medium text-[#1e293b] hover:bg-[#f4f1ea]" onClick={() => setMobileOpen(false)}>Мои брони</Link>}
             {isOrgMember && <Link to="/org" className="block px-4 py-2.5 rounded-lg text-sm font-medium text-[#1e293b] hover:bg-[#f4f1ea]" onClick={() => setMobileOpen(false)}>Организация</Link>}
+            {isSiteAdmin(user) && <Link to="/admin" className="block px-4 py-2.5 rounded-lg text-sm font-medium text-[#1e293b] hover:bg-[#f4f1ea]" onClick={() => setMobileOpen(false)}>Админ площадки</Link>}
             <div className="pt-2 border-t border-[#f4f1ea]">
               {user ? (
                 <>
@@ -141,20 +148,16 @@ export function Header() {
 
 export function Footer() {
   return (
-    <footer className="bg-[#0f1729] text-white mt-auto relative overflow-hidden">
-      <div className="absolute inset-0 opacity-5">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-[#d4a853] rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-[#1e3a5f] rounded-full blur-3xl" />
-      </div>
+    <footer className="bg-[var(--hero-bg)] text-white mt-auto relative overflow-hidden">
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#d4a853] to-[#c49a3c] flex items-center justify-center">
+            <div className="w-10 h-10 bg-[#d4a853] flex items-center justify-center">
               <Building2 className="w-5 h-5 text-[#0f1729]" />
             </div>
-            <div className="font-bold text-lg">АрендаПро</div>
+            <div className="font-bold text-lg">RentSlot</div>
           </div>
-          <p className="text-sm text-white/50">АрендаПро. Сервис аренды помещений для бизнеса.</p>
+          <p className="text-sm text-white/50">RentSlot — сервис аренды помещений для бизнеса.</p>
         </div>
       </div>
     </footer>

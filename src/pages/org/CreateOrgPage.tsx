@@ -1,16 +1,18 @@
-import React from 'react';
+﻿import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { getCurrentUser } from '../../lib/auth';
-import { createOrgWithOwner } from '../../lib/org';
-import { Button, Card, Input, Textarea } from '../../components/ui';
+import { currentUser } from '../../lib/auth';
+import { createOwnedOrg } from '../../lib/org';
+import { Button, Card, Input, Select, Textarea } from '../../components/ui';
+import { ENTITY_TYPE_LABELS, type EntityType } from '../../types';
 import { ArrowLeft, Building } from 'lucide-react';
 
 export default function CreateOrgPage() {
-  const user = getCurrentUser();
+  const user = currentUser();
   const navigate = useNavigate();
   const [name, setName] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [logo, setLogo] = React.useState('');
+  const [entityType, setEntityType] = React.useState<EntityType>(user?.entityType || 'INDIVIDUAL');
   const [error, setError] = React.useState('');
   const [saving, setSaving] = React.useState(false);
 
@@ -21,7 +23,7 @@ export default function CreateOrgPage() {
     if (saving) return;
     setSaving(true);
     setError('');
-    void createOrgWithOwner(user, { name, description, logo }).then((result) => {
+    void createOwnedOrg(user, { name, description, logo, entityType }).then((result) => {
       if (!result.success) {
         setError(result.error || 'Не удалось создать организацию');
         setSaving(false);
@@ -38,18 +40,24 @@ export default function CreateOrgPage() {
       </Link>
 
       <div className="flex items-center gap-4 mb-8">
-        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#0f1729] to-[#1e3a5f] flex items-center justify-center shadow-lg shadow-[#0f1729]/10">
+        <div className="w-12 h-12 rounded-xl bg-[var(--btn-bg)] text-[var(--btn-fg)] border border-[var(--btn-border)] flex items-center justify-center shadow-lg shadow-[#0f1729]/10">
           <Building className="w-6 h-6 text-[#d4a853]" />
         </div>
         <div>
           <h1 className="text-2xl font-bold text-[#0f1729]">Новая организация</h1>
-          <p className="text-sm text-[#94a3b8]">Вы станете владельцем и сможете добавить помещения и сотрудников</p>
+          <p className="text-sm text-[#94a3b8]">Укажите, объявления размещает физлицо или юрлицо</p>
         </div>
       </div>
 
       <Card className="p-6" premium>
         <form onSubmit={handleSubmit} className="space-y-5">
           <Input label="Название организации" value={name} onChange={e => setName(e.target.value)} placeholder="Например, Бизнес-центр «Север»" required />
+          <Select
+            label="Тип лица"
+            value={entityType}
+            onChange={e => setEntityType(e.target.value as EntityType)}
+            options={Object.entries(ENTITY_TYPE_LABELS).map(([value, label]) => ({ value, label }))}
+          />
           <Textarea label="Описание" value={description} onChange={e => setDescription(e.target.value)} rows={3} placeholder="Чем занимается организация, какие помещения сдаёт" />
           <Input label="URL логотипа" value={logo} onChange={e => setLogo(e.target.value)} placeholder="https://..." />
           {error && <div className="text-sm text-rose-600 bg-rose-50 border border-rose-100 p-2.5 rounded-lg">{error}</div>}

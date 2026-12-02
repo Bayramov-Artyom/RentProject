@@ -1,5 +1,5 @@
-import React from 'react';
-import { getOccupiedDays } from '../../lib/booking';
+﻿import React from 'react';
+import { occupiedDays } from '../../lib/booking';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn, toDateInputValue } from '../../lib/utils';
 
@@ -27,7 +27,7 @@ export function AvailabilityCalendar({ roomId, selectedDate, onSelectDate }: Ava
     setYear(d.getFullYear());
   }, [selectedDate]);
 
-  const occupiedDays = getOccupiedDays(roomId, year, month);
+  const busyDays = occupiedDays(roomId, year, month);
 
   const firstDay = new Date(year, month, 1);
   let startWeekday = firstDay.getDay() - 1;
@@ -70,7 +70,7 @@ export function AvailabilityCalendar({ roomId, selectedDate, onSelectDate }: Ava
           const date = new Date(year, month, day);
           const dateValue = toDateInputValue(date);
           const isPast = date < todayStart;
-          const isOccupied = occupiedDays.has(day);
+          const isOccupied = busyDays.has(day);
           const isToday = date.getTime() === todayStart.getTime();
           const isSelected = dateValue === selectedDate;
           const clickable = !!onSelectDate && !isPast;
@@ -84,7 +84,7 @@ export function AvailabilityCalendar({ roomId, selectedDate, onSelectDate }: Ava
                 'text-center py-2.5 text-sm rounded-lg relative transition-all duration-200',
                 clickable ? 'cursor-pointer' : 'cursor-default',
                 isPast && 'text-[#cbd5e1]',
-                isOccupied && !isPast && !isSelected && 'bg-gradient-to-br from-rose-50 to-red-50 text-rose-700 font-bold border border-rose-100 hover:border-rose-300',
+                isOccupied && !isPast && !isSelected && 'bg-rose-50 text-rose-700 font-bold border border-rose-100 hover:border-rose-300',
                 !isOccupied && !isPast && !isSelected && 'text-[#1e293b] hover:bg-[#f4f1ea] font-medium',
                 isToday && !isOccupied && !isSelected && 'ring-2 ring-[#d4a853] ring-offset-1 font-bold',
                 isSelected && 'bg-[#0f1729] text-white font-bold shadow-md'
@@ -101,7 +101,7 @@ export function AvailabilityCalendar({ roomId, selectedDate, onSelectDate }: Ava
       </div>
       <div className="flex flex-wrap items-center gap-5 mt-4 pt-4 border-t border-[#f4f1ea] text-xs text-[#64748b]">
         <div className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded bg-gradient-to-br from-rose-50 to-red-50 border border-rose-200" /> Занято
+          <span className="w-3 h-3 rounded bg-rose-50 border border-rose-200" /> Занято
         </div>
         <div className="flex items-center gap-1.5">
           <span className="w-3 h-3 rounded bg-white border border-[#e8e4dc]" /> Свободно

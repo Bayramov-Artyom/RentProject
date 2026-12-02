@@ -1,10 +1,12 @@
-import React from 'react';
+﻿import React from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { getCurrentUser } from '../../lib/auth';
+import { currentUser } from '../../lib/auth';
 import { getBookingById, getRoomById, getUserById } from '../../lib/db';
-import { canManageOrg, getUserOrgRole } from '../../lib/permissions';
-import { isBookingActive } from '../../lib/booking';
+import { canEditBookings, getUserOrgRole } from '../../lib/permissions';
+import { bookingActive } from '../../lib/booking';
+import { setCurrentOrg } from '../../lib/org';
 import { BookingActions } from '../../components/bookings/BookingActions';
+import { BookingChat } from '../../components/bookings/BookingChat';
 import { Card, Badge } from '../../components/ui';
 import { BOOKING_STATUS_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from '../../types';
 import type { BookingStatus } from '../../types';
@@ -22,11 +24,15 @@ function getStatusVariant(status: BookingStatus): 'yellow' | 'blue' | 'green' | 
 export default function OrgBookingDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const user = getCurrentUser();
+  const user = currentUser();
   const [, setRefresh] = React.useState(0);
+  const booking = id ? getBookingById(id) : undefined;
+
+  React.useEffect(() => {
+    if (booking?.organizationId) setCurrentOrg(booking.organizationId);
+  }, [booking?.organizationId]);
 
   if (!user || !id) return null;
-  const booking = getBookingById(id);
   if (!booking || !getUserOrgRole(user.id, booking.organizationId)) {
     return (
       <div className="text-center py-16 animate-fade-in">
@@ -38,7 +44,7 @@ export default function OrgBookingDetailPage() {
 
   const room = getRoomById(booking.roomId);
   const bookingUser = getUserById(booking.userId);
-  const { canManage } = canManageOrg(user, booking.organizationId);
+  const canManage = canEditBookings(user, booking.organizationId);
 
   return (
     <div className="max-w-3xl animate-fade-in">
@@ -66,6 +72,7 @@ export default function OrgBookingDetailPage() {
                 ['Начало', formatDate(booking.startsAt)],
                 ['Окончание', formatDate(booking.endsAt)],
                 ['Стоимость', formatPrice(booking.totalPrice)],
+                ...(booking.discountPercent ? [['Скидка сотрудника', `${booking.discountPercent}%`]] : []),
                 ['Статус оплаты', PAYMENT_STATUS_LABELS[booking.paymentStatus]],
                 ...(booking.paymentMethod ? [['Способ оплаты', PAYMENT_METHOD_LABELS[booking.paymentMethod]]] : []),
                 ['Создано', formatDate(booking.createdAt)],
@@ -100,26 +107,32 @@ export default function OrgBookingDetailPage() {
         </div>
 
         {booking.paymentInstructions && (
-          <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-xl p-4 mb-6">
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
             <h4 className="text-xs font-bold uppercase tracking-wider text-amber-800 mb-1">Инструкция по оплате</h4>
             <p className="text-sm text-amber-700">{booking.paymentInstructions}</p>
           </div>
         )}
 
         {booking.rejectionReason && (
-          <div className="bg-gradient-to-r from-rose-50 to-red-50 border border-rose-200 rounded-xl p-4 mb-6">
+          <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 mb-6">
             <h4 className="text-xs font-bold uppercase tracking-wider text-rose-800 mb-1">Причина отклонения</h4>
             <p className="text-sm text-rose-700">{booking.rejectionReason}</p>
           </div>
         )}
 
-        {canManage && isBookingActive(booking) && (
+        {canManage && bookingActive(booking) && (
           <div className="border-t border-[#f4f1ea] pt-6">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#94a3b8] mb-4">Действия</h3>
             <BookingActions booking={booking} user={user} onChange={() => setRefresh(r => r + 1)} />
           </div>
         )}
       </Card>
+
+      {canManage && (
+        <div className="mt-6">
+          <BookingChat booking={booking} user={user} onChange={() => setRefresh(r => r + 1)} />
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,22 @@
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { pool, withTx } from './db.js';
+import { uploadsRoot } from './uploads.js';
+
+const DEMO_EGRN_KEY = 'demo-egrn.pdf';
+
+function ensureEgrnFile() {
+  const filePath = path.join(uploadsRoot, DEMO_EGRN_KEY);
+  if (!fs.existsSync(filePath)) {
+    fs.writeFileSync(
+      filePath,
+      '%PDF-1.1\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n',
+    );
+  }
+  return DEMO_EGRN_KEY;
+}
 
 function at(dayOffset, hours, minutes = 0) {
   const date = new Date();
@@ -15,25 +31,27 @@ async function insertSeed(client, hashes) {
     admin: crypto.randomUUID(),
     employee: crypto.randomUUID(),
     user: crypto.randomUUID(),
+    siteAdmin: crypto.randomUUID(),
     org: crypto.randomUUID(),
   };
 
   const people = [
-    [ids.owner, 'owner@example.com', hashes.owner, 'Иван Владелец'],
-    [ids.admin, 'admin@example.com', hashes.admin, 'Мария Админ'],
-    [ids.employee, 'employee@example.com', hashes.employee, 'Пётр Сотрудник'],
-    [ids.user, 'user@example.com', hashes.user, 'Алексей Пользователь'],
+    [ids.owner, 'owner@example.com', hashes.owner, 'Иван Владелец', 'USER'],
+    [ids.admin, 'admin@example.com', hashes.admin, 'Мария Админ', 'USER'],
+    [ids.employee, 'employee@example.com', hashes.employee, 'Пётр Сотрудник', 'USER'],
+    [ids.user, 'user@example.com', hashes.user, 'Алексей Пользователь', 'USER'],
+    [ids.siteAdmin, 'siteadmin@example.com', hashes.siteAdmin, 'Админ Площадки', 'GLOBAL_ADMIN'],
   ];
-  for (const [id, email, passwordHash, name] of people) {
+  for (const [id, email, passwordHash, name, role] of people) {
     await client.query(
-      `INSERT INTO users (id, email, password_hash, name, role) VALUES ($1, $2, $3, $4, 'USER')`,
-      [id, email, passwordHash, name],
+      `INSERT INTO users (id, email, password_hash, name, entity_type, role) VALUES ($1, $2, $3, $4, 'LEGAL_ENTITY', $5)`,
+      [id, email, passwordHash, name, role],
     );
   }
 
   await client.query(
-    `INSERT INTO organizations (id, name, slug, description, owner_id)
-     VALUES ($1, $2, 'alfa', $3, $4)`,
+    `INSERT INTO organizations (id, name, slug, description, entity_type, owner_id)
+     VALUES ($1, $2, 'alfa', $3, 'LEGAL_ENTITY', $4)`,
     [ids.org, 'Бизнес-центр "Альфа"', 'Современный бизнес-центр с переговорными, офисами и конференц-залами', ids.owner],
   );
 
@@ -164,21 +182,28 @@ async function insertSeed(client, hashes) {
   for (const room of rooms) {
     const id = crypto.randomUUID();
     ids[room.key] = id;
+    const isPublic = room.visibility === 'PUBLIC';
+    const publicationStatus = isPublic && room.status === 'ACTIVE' ? 'APPROVED' : isPublic ? 'DRAFT' : 'APPROVED';
     await client.query(
       `INSERT INTO rooms (
         id, organization_id, name, slug, description, address, city, capacity, area,
         room_type, visibility, rent_type, price_per_hour, price_per_day, price_per_week, price_per_month,
-        currency, min_booking_duration, status
+        currency, min_booking_duration, open_time, close_time, status, publication_status, not_apartment_confirmed,
+        egrn_storage_key, egrn_file_name, egrn_uploaded_at
       ) VALUES (
         $1, $2, $3, $4, $5, $6, 'Москва', $7, $8,
         $9, $10, $11, $12, $13, $14, $15,
-        'RUB', $16, $17
+        'RUB', 60, '09:00', '21:00', $16, $17, $18,
+        $19, $20, CASE WHEN $18 THEN now() ELSE NULL END
       )`,
       [
         id, ids.org, room.name, room.slug, room.description, room.address, room.capacity, room.area,
         room.roomType, room.visibility, room.rentType,
         room.pricePerHour ?? null, room.pricePerDay ?? null, room.pricePerWeek ?? null, room.pricePerMonth ?? null,
-        room.min, room.status,
+        room.status, publicationStatus,
+        isPublic,
+        isPublic ? DEMO_EGRN_KEY : null,
+        isPublic ? 'demo-egrn.pdf' : null,
       ],
     );
     for (let index = 0; index < room.photos.length; index += 1) {
@@ -301,24 +326,48 @@ async function insertSeed(client, hashes) {
   );
 }
 
+async function ensureSiteAdmin() {
+  if (process.argv.includes('--serve') && process.env.SEED_DEMO !== '1') return;
+
+  const email = 'siteadmin@example.com';
+  const existing = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+  if (existing.rows.length > 0) {
+    await pool.query(`UPDATE users SET role = 'GLOBAL_ADMIN', updated_at = now() WHERE email = $1`, [email]);
+    return;
+  }
+  const passwordHash = await bcrypt.hash('SiteAdmin123!', 12);
+  await pool.query(
+    `INSERT INTO users (id, email, password_hash, name, entity_type, role)
+     VALUES ($1, $2, $3, 'Админ Площадки', 'LEGAL_ENTITY', 'GLOBAL_ADMIN')`,
+    [crypto.randomUUID(), email, passwordHash],
+  );
+  console.log('Создан демо-аккаунт администратора площадки: siteadmin@example.com');
+}
+
 export async function seedIfEmpty() {
+  ensureEgrnFile();
   const existing = await pool.query('SELECT COUNT(*)::int AS n FROM users');
-  if (existing.rows[0].n > 0) return;
+  if (existing.rows[0].n > 0) {
+    await ensureSiteAdmin();
+    return;
+  }
 
   const hashes = {
-    owner: await bcrypt.hash('owner123', 10),
-    admin: await bcrypt.hash('admin123', 10),
-    employee: await bcrypt.hash('employee123', 10),
-    user: await bcrypt.hash('user123', 10),
+    owner: await bcrypt.hash('owner123', 12),
+    admin: await bcrypt.hash('admin123', 12),
+    employee: await bcrypt.hash('employee123', 12),
+    user: await bcrypt.hash('user123', 12),
+    siteAdmin: await bcrypt.hash('SiteAdmin123!', 12),
   };
 
   const seeded = await withTx(async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(84218421)');
     const again = await client.query('SELECT COUNT(*)::int AS n FROM users');
-    if (again.rows[0].n > 0) return false;
+    if (again.rows.length > 0) return false;
     await insertSeed(client, hashes);
     return true;
   });
 
   if (seeded) console.log('В rent_database добавлены демо-организация, помещения и заявки.');
+  await ensureSiteAdmin();
 }

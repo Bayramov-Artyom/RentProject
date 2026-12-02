@@ -1,15 +1,15 @@
 import React from 'react';
-import { getCurrentUser } from '../../lib/auth';
-import { getOrgById, getMembersByOrg, getUserById, inviteMember, updateMember, deleteMember } from '../../lib/db';
-import { isOrgOwner, canManageOrg } from '../../lib/permissions';
-import { getCurrentMembership } from '../../lib/org';
+import { currentUser } from '../../lib/auth';
+import { getOrgById, orgMembers, getUserById, inviteMember, updateMember, deleteMember } from '../../lib/db';
+import { isOrgOwner, canEditStaff } from '../../lib/permissions';
+import { currentMember } from '../../lib/org';
 import { Card, Badge, Button, Input, Select, Modal } from '../../components/ui';
 import { ORG_ROLE_LABELS } from '../../types';
 import type { OrgRole } from '../../types';
 import { UserPlus, Shield, Trash2 } from 'lucide-react';
 
 export default function OrgEmployeesPage() {
-  const user = getCurrentUser();
+  const user = currentUser();
   const [showInvite, setShowInvite] = React.useState(false);
   const [inviteEmail, setInviteEmail] = React.useState('');
   const [inviteRole, setInviteRole] = React.useState<OrgRole>('EMPLOYEE');
@@ -17,14 +17,14 @@ export default function OrgEmployeesPage() {
   const [, setRefresh] = React.useState(0);
 
   if (!user) return null;
-  const member = getCurrentMembership(user.id);
+  const member = currentMember(user.id);
   const org = member ? getOrgById(member.organizationId) : undefined;
   if (!org) return null;
-  const { canManage } = canManageOrg(user, org.id);
+  const canManage = canEditStaff(user, org.id);
   const owner = isOrgOwner(user, org.id);
   if (!canManage) return <div className="text-center py-16 text-[#64748b]">У вас нет доступа к управлению сотрудниками</div>;
 
-  const orgMembers = getMembersByOrg(org.id);
+  const staff = orgMembers(org.id);
 
   const runMemberChange = (action: Promise<unknown>) => {
     setError('');
@@ -53,7 +53,7 @@ export default function OrgEmployeesPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-lg font-bold text-[#0f1729]">Сотрудники <span className="text-[#94a3b8] font-normal">({orgMembers.length})</span></h2>
+        <h2 className="text-lg font-bold text-[#0f1729]">Сотрудники <span className="text-[#94a3b8] font-normal">({staff.length})</span></h2>
         <Button variant="gold" onClick={() => setShowInvite(true)}>
           <UserPlus className="w-4 h-4 mr-1" /> Пригласить
         </Button>
@@ -62,18 +62,15 @@ export default function OrgEmployeesPage() {
       {error && !showInvite && <div className="mb-4 text-sm text-rose-600 bg-rose-50 border border-rose-100 p-2.5 rounded-lg">{error}</div>}
 
       <div className="space-y-3">
-        {orgMembers.map((member, i) => {
+        {staff.map((member, i) => {
           const memberUser = getUserById(member.userId);
           if (!memberUser) return null;
           const isThisOwner = member.role === 'OWNER';
-          const gradients = ['from-sky-500 to-blue-600', 'from-amber-500 to-orange-600', 'from-violet-500 to-purple-600', 'from-emerald-500 to-teal-600', 'from-rose-500 to-pink-600'];
-          const gradient = gradients[i % gradients.length];
-
           return (
-            <div key={member.id} className={`card-premium rounded-xl p-5 animate-fade-in-up stagger-${Math.min(i + 1, 6)}`}>
+            <div key={member.id} className={`card-premium p-5 animate-fade-in-up stagger-${Math.min(i + 1, 6)}`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center text-white font-bold shadow-sm`}>
+                  <div className="w-10 h-10 bg-[var(--btn-bg)] text-[var(--btn-fg)] border border-[var(--btn-border)] flex items-center justify-center font-bold">
                     {memberUser.name.charAt(0)}
                   </div>
                   <div>

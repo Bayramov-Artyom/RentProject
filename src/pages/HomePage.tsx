@@ -1,7 +1,7 @@
-import React from 'react';
-import { getRooms, getMembersByUser } from '../lib/db';
-import { getCurrentUser } from '../lib/auth';
-import { canViewRoom } from '../lib/permissions';
+﻿import React from 'react';
+import { getRooms, userMemberships } from '../lib/db';
+import { currentUser } from '../lib/auth';
+import { canSeeRoom } from '../lib/permissions';
 import { RoomCard } from '../components/rooms/RoomCard';
 import { Select } from '../components/ui';
 import { ROOM_TYPE_LABELS } from '../types';
@@ -16,13 +16,13 @@ export default function HomePage() {
   const [visibility, setVisibility] = React.useState('');
   const [showFilters, setShowFilters] = React.useState(false);
 
-  const user = getCurrentUser();
-  const isOrgMember = user ? getMembersByUser(user.id).length > 0 : false;
+  const user = currentUser();
+  const isOrgMember = user ? userMemberships(user.id).length > 0 : false;
   const allRooms = getRooms();
 
   const filteredRooms = allRooms.filter((room: Room) => {
     if (room.status !== 'ACTIVE') return false;
-    if (room.visibility === 'UNLISTED' || !canViewRoom(user, room)) return false;
+    if (room.visibility === 'UNLISTED' || !canSeeRoom(user, room)) return false;
     if (visibility && room.visibility !== visibility) return false;
     if (search && !room.name.toLowerCase().includes(search.toLowerCase()) && !room.address.toLowerCase().includes(search.toLowerCase())) return false;
     if (roomType && room.roomType !== roomType) return false;
@@ -39,22 +39,19 @@ export default function HomePage() {
   return (
     <div>
       {/* Hero */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#0f1729] via-[#1e3a5f] to-[#0f1729]">
+      <section className="relative overflow-x-hidden bg-[var(--hero-bg)]">
         <div className="absolute inset-0 noise-bg" />
-        <div className="absolute top-20 right-20 w-72 h-72 bg-[#d4a853]/10 rounded-full blur-3xl float-slow" />
-        <div className="absolute bottom-10 left-10 w-96 h-96 bg-[#4a90d9]/10 rounded-full blur-3xl float-medium" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#d4a853]/5 rounded-full blur-3xl" />
-        
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 md:py-28">
+
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 md:py-28 pb-28">
           <div className="max-w-3xl animate-fade-in-up">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm mb-6">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-white/5 border border-white/10 mb-6">
               <Sparkles className="w-3.5 h-3.5 text-[#d4a853]" />
               <span className="text-xs font-medium text-white/80 tracking-wide">Помещения для вашего бизнеса</span>
             </div>
             <h1 className="text-4xl md:text-6xl font-bold text-white leading-[1.1] mb-6">
               Найдите идеальное
               <br />
-              <span className="text-gradient-gold">пространство</span>
+              <span className="text-[#d4a853]">пространство</span>
             </h1>
             <p className="text-lg md:text-xl text-white/60 max-w-xl leading-relaxed mb-8">
               Переговорные, офисы, конференц-залы — всё для продуктивной работы вашей команды. Бронируйте за минуты.
@@ -76,17 +73,18 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Bottom wave */}
-        <div className="absolute bottom-0 left-0 right-0">
-          <svg viewBox="0 0 1440 60" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full">
-            <path d="M0 60L1440 60L1440 30C1440 30 1200 0 720 0C240 0 0 30 0 30L0 60Z" fill="#faf8f3" />
+        {/* block SVG + лишний 1px вниз перекрывает антиалиасинг-шов */}
+        <div className="relative z-[1] -mb-px leading-[0]">
+          <svg viewBox="0 0 1440 60" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" className="block w-full h-[60px]" aria-hidden>
+            <path d="M0 60H1440V30C1440 30 1200 0 720 0C240 0 0 30 0 30V60Z" fill="var(--page-bg)" />
           </svg>
         </div>
       </section>
 
       {/* Search section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-10 mb-12">
-        <div className="bg-white rounded-2xl shadow-xl shadow-[#0f1729]/5 border border-[#e8e4dc] p-5 animate-fade-in-up stagger-2">
+      <section className="relative z-10 -mt-8 mb-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="bg-white shadow-xl shadow-[#0f1729]/5 border border-[#e8e4dc] p-5 animate-fade-in-up stagger-2">
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="flex-1 relative group">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#94a3b8] group-focus-within:text-[#d4a853] transition-colors" />
@@ -95,12 +93,12 @@ export default function HomePage() {
                 placeholder="Поиск по названию или адресу..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                className="w-full pl-11 pr-4 py-3 bg-[#faf8f3] border border-[#e8e4dc] rounded-xl text-sm placeholder:text-[#94a3b8] focus:outline-none focus:border-[#d4a853] focus:bg-white focus:ring-2 focus:ring-[#d4a853]/10 transition-all"
+                className="w-full pl-11 pr-4 py-3 bg-[#faf8f3] border border-[#e8e4dc] text-sm placeholder:text-[#94a3b8] focus:outline-none focus:border-[#d4a853] focus:bg-white transition-all"
               />
             </div>
             <button
               onClick={() => setShowFilters(!showFilters)}
-              className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-medium transition-all ${showFilters ? 'bg-[#0f1729] text-white' : 'bg-[#f4f1ea] text-[#475569] hover:bg-[#e8e4dc]'}`}
+              className={`flex items-center justify-center gap-2 px-5 py-3 text-sm font-medium transition-colors ${showFilters ? 'bg-[var(--btn-bg)] text-[var(--btn-fg)] border border-[var(--btn-border)]' : 'bg-[var(--btn-bg)] text-[var(--btn-fg)] border border-[var(--btn-border)] hover:bg-[var(--btn-hover)]'}`}
             >
               <SlidersHorizontal className="w-4 h-4" />
               Фильтры
@@ -139,6 +137,7 @@ export default function HomePage() {
             </div>
           )}
         </div>
+        </div>
       </section>
 
       {/* Results */}
@@ -153,7 +152,7 @@ export default function HomePage() {
 
         {filteredRooms.length === 0 ? (
           <div className="text-center py-20 animate-fade-in">
-            <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-[#f4f1ea] to-[#e8e4dc] flex items-center justify-center">
+            <div className="w-20 h-20 mx-auto mb-6 bg-[var(--surface-muted)] flex items-center justify-center">
               <span className="text-3xl">🏢</span>
             </div>
             <h3 className="text-lg font-semibold text-[#0f1729] mb-2">Помещения не найдены</h3>

@@ -15,9 +15,14 @@ import {
   createReview,
   createRoom,
   deleteMember,
+  getRoomEgrnFile,
   inviteMember,
   loginUser,
   logoutUser,
+  verifyTotpLogin,
+  startTotpSetup,
+  confirmTotpSetup,
+  disableTotp,
   markNotificationRead,
   markPaid,
   registerUser,
@@ -26,7 +31,15 @@ import {
   updateMember,
   updateOrganization,
   updateRoom,
+  uploadRoomEgrn,
+  reviewPublication,
+  setOrgTrusted,
+  postBookingMessage,
+  claimBookingChat,
+  hideReview,
+  setUserBlocked,
 } from './actions.js';
+import { egrnUpload } from './uploads.js';
 
 function asyncRoute(fn) {
   return (req, res, next) => {
@@ -89,7 +102,8 @@ function createApp() {
   }));
 
   app.get('/api/health', asyncRoute(async (_req, res) => {
-    res.json({ ok: true, database: currentDatabaseName() });
+    // Имя БД и другие детали инфраструктуры не отдаём в публичный ответ.
+    res.json({ ok: true });
   }));
 
   app.get('/api/bootstrap', asyncRoute(async (req, res) => {
@@ -103,8 +117,35 @@ function createApp() {
   }));
 
   app.post('/api/auth/login', asyncRoute(async (req, res) => {
-    const { token, user } = await loginUser(req.body);
+    const result = await loginUser(req.body);
+    if (result.requiresTotp) {
+      res.json({ requiresTotp: true, challengeToken: result.challengeToken });
+      return;
+    }
+    await sendState(res, result.user, { token: result.token });
+  }));
+
+  app.post('/api/auth/totp/verify', asyncRoute(async (req, res) => {
+    const { token, user } = await verifyTotpLogin(req.body);
     await sendState(res, user, { token });
+  }));
+
+  app.post('/api/auth/totp/setup', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    const setup = await startTotpSetup(user);
+    res.json(setup);
+  }));
+
+  app.post('/api/auth/totp/confirm', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    await confirmTotpSetup(user, req.body);
+    await sendState(res, user, { totpEnabled: true });
+  }));
+
+  app.post('/api/auth/totp/disable', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    await disableTotp(user, req.body);
+    await sendState(res, user, { totpEnabled: false });
   }));
 
   app.post('/api/auth/logout', asyncRoute(async (req, res) => {
@@ -152,6 +193,46 @@ function createApp() {
     const user = requireUser(req);
     const room = await updateRoom(user, req.params.id, req.body);
     await sendState(res, user, { room });
+  }));
+
+  app.post('/api/rooms/:id/egrn', (req, res, next) => {
+    egrnUpload.single('file')(req, res, (error) => {
+      if (error) {
+        if (error instanceof HttpError) {
+          res.status(error.status).json({ error: error.message });
+          return;
+        }
+        if (error?.code === 'LIMIT_FILE_SIZE') {
+          res.status(400).json({ error: 'Файл выписки слишком большой (макс. 8 МБ)' });
+          return;
+        }
+        next(error);
+        return;
+      }
+      next();
+    });
+  }, asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    const room = await uploadRoomEgrn(user, req.params.id, req.file, req.body || {});
+    await sendState(res, user, { room });
+  }));
+
+  app.get('/api/rooms/:id/egrn', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    const file = await getRoomEgrnFile(user, req.params.id);
+    res.download(file.filePath, file.fileName);
+  }));
+
+  app.post('/api/rooms/:id/review', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    const room = await reviewPublication(user, req.params.id, req.body);
+    await sendState(res, user, { room });
+  }));
+
+  app.post('/api/organizations/:id/trust', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    const organization = await setOrgTrusted(user, req.params.id, req.body);
+    await sendState(res, user, { organization });
   }));
 
   app.post('/api/bookings', asyncRoute(async (req, res) => {
@@ -202,10 +283,34 @@ function createApp() {
     await sendState(res, user, { booking });
   }));
 
+  app.post('/api/bookings/:id/messages', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    const message = await postBookingMessage(user, req.params.id, req.body);
+    await sendState(res, user, { message });
+  }));
+
+  app.post('/api/bookings/:id/chat-claim', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    const booking = await claimBookingChat(user, req.params.id, req.body);
+    await sendState(res, user, { booking });
+  }));
+
   app.post('/api/reviews', asyncRoute(async (req, res) => {
     const user = requireUser(req);
     const review = await createReview(user, req.body);
     await sendState(res, user, { review });
+  }));
+
+  app.post('/api/reviews/:id/hide', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    const review = await hideReview(user, req.params.id, req.body);
+    await sendState(res, user, { review });
+  }));
+
+  app.post('/api/users/:id/block', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    await setUserBlocked(user, req.params.id, req.body);
+    await sendState(res, user);
   }));
 
   app.post('/api/notifications/:id/read', asyncRoute(async (req, res) => {
@@ -263,7 +368,7 @@ try {
 
 const server = createApp().listen(port, host, () => {
   const shownHost = host === '0.0.0.0' ? '127.0.0.1' : host;
-  console.log(`АрендаПро API: http://${shownHost}:${port}`);
+  console.log(`RentSlot API: http://${shownHost}:${port}`);
   console.log(`База данных: ${currentDatabaseName()}`);
 });
 

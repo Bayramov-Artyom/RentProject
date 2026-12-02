@@ -17,6 +17,8 @@ import OrgEmployeesPage from './pages/org/OrgEmployeesPage';
 import OrgSettingsPage from './pages/org/OrgSettingsPage';
 import OrgBookingDetailPage from './pages/org/OrgBookingDetailPage';
 import CreateOrgPage from './pages/org/CreateOrgPage';
+import AdminPage from './pages/AdminPage';
+import BookingDetailPage from './pages/BookingDetailPage';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   if (!isAuthenticated()) {
@@ -94,6 +96,8 @@ function App() {
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/rooms/:slug" element={<RoomDetailPage />} />
             <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+            <Route path="/bookings/:id" element={<ProtectedRoute><BookingDetailPage /></ProtectedRoute>} />
+            <Route path="/admin" element={<ProtectedRoute><AdminPage /></ProtectedRoute>} />
             <Route path="/org/new" element={<ProtectedRoute><CreateOrgPage /></ProtectedRoute>} />
             <Route path="/org" element={<ProtectedRoute><OrgLayout><OrgDashboard /></OrgLayout></ProtectedRoute>} />
             <Route path="/org/rooms" element={<ProtectedRoute><OrgLayout><OrgRoomsPage /></OrgLayout></ProtectedRoute>} />

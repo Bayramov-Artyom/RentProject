@@ -1,12 +1,12 @@
-import React from 'react';
+﻿import React from 'react';
 import type { User } from '../../types';
 import { REVIEW_SORT_LABELS, type ReviewSort } from '../../types';
-import { getReviewsByRoom, getUserById } from '../../lib/db';
+import { roomReviews, getUserById } from '../../lib/db';
 import {
-  canLeaveReview,
-  createRoomReview,
-  getReviewableBookings,
-  getRoomRating,
+  canReview,
+  addReview,
+  reviewableBookings,
+  roomRating,
   sortReviews,
 } from '../../lib/reviews';
 import { formatDateShort } from '../../lib/utils';
@@ -28,17 +28,17 @@ export function RoomReviews({ roomId, user }: RoomReviewsProps) {
   const [saving, setSaving] = React.useState(false);
   const [, setRefresh] = React.useState(0);
 
-  const reviews = sortReviews(getReviewsByRoom(roomId), sort);
-  const { average, count } = getRoomRating(roomId);
-  const canReview = canLeaveReview(user, roomId);
-  const reviewable = user ? getReviewableBookings(user.id, roomId) : [];
+  const reviews = sortReviews(roomReviews(roomId), sort);
+  const { average, count } = roomRating(roomId);
+  const mayReview = canReview(user, roomId);
+  const reviewable = user ? reviewableBookings(user.id, roomId) : [];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || reviewable.length === 0 || saving) return;
     setError('');
     setSaving(true);
-    void createRoomReview({
+    void addReview({
       roomId,
       userId: user.id,
       bookingId: reviewable[0].id,
@@ -81,7 +81,7 @@ export function RoomReviews({ roomId, user }: RoomReviewsProps) {
               />
             </div>
           )}
-          {canReview && !showForm && (
+          {mayReview && !showForm && (
             <Button variant="gold" size="sm" onClick={() => setShowForm(true)}>
               <MessageSquarePlus className="w-4 h-4 mr-1.5" /> Оставить отзыв
             </Button>
@@ -89,7 +89,7 @@ export function RoomReviews({ roomId, user }: RoomReviewsProps) {
         </div>
       </div>
 
-      {showForm && canReview && (
+      {showForm && mayReview && (
         <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-[#e8e4dc] p-5 mb-5 shadow-sm">
           <p className="text-sm text-[#475569] mb-4">
             Оценка доступна после пользования помещением. Отзыв будет привязан к вашей последней завершённой аренде.
@@ -116,7 +116,7 @@ export function RoomReviews({ roomId, user }: RoomReviewsProps) {
       {!user && (
         <p className="text-sm text-[#94a3b8] mb-4">Войдите, чтобы оставить отзыв после аренды</p>
       )}
-      {user && !canReview && count === 0 && (
+      {user && !mayReview && count === 0 && (
         <p className="text-sm text-[#94a3b8] mb-4">Отзыв можно оставить после завершения аренды этого помещения</p>
       )}
 
@@ -127,7 +127,7 @@ export function RoomReviews({ roomId, user }: RoomReviewsProps) {
             <div key={review.id} className="bg-white rounded-xl border border-[#e8e4dc] p-4">
               <div className="flex items-start justify-between gap-3 mb-2">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#1e3a5f] to-[#0f1729] flex items-center justify-center text-white text-xs font-bold">
+                  <div className="w-9 h-9 rounded-full bg-[var(--btn-bg)] text-[var(--btn-fg)] border border-[var(--btn-border)] flex items-center justify-center text-white text-xs font-bold">
                     {(author?.name || '?').charAt(0)}
                   </div>
                   <div>

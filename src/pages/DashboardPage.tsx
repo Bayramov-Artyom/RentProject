@@ -1,12 +1,13 @@
-import React from 'react';
+﻿import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { getCurrentUser } from '../lib/auth';
-import { getBookingsByUser, getRoomById, getOrgById, getMembersByUser, getNotificationsByUser, markNotificationRead } from '../lib/db';
-import { cancelBookingByUser, USER_CANCELLABLE_STATUSES } from '../lib/booking';
+import { currentUser } from '../lib/auth';
+import { getBookingById, userBookings, getRoomById, getOrgById, userMemberships, userNotifications, readNotification } from '../lib/db';
+import { cancelByUser, USER_CANCELLABLE_STATUSES } from '../lib/booking';
 import { setCurrentOrg } from '../lib/org';
+import { canEditBookings } from '../lib/permissions';
 import { Badge, Button, Card, Modal } from '../components/ui';
 import { BOOKING_STATUS_LABELS, ORG_ROLE_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from '../types';
-import type { BookingStatus } from '../types';
+import type { BookingStatus, Notification } from '../types';
 import { formatDate, formatPrice } from '../lib/utils';
 import { Calendar, Clock, Building, Bell, Plus, ArrowRight } from 'lucide-react';
 
@@ -19,7 +20,7 @@ function getStatusBadgeVariant(status: BookingStatus): 'yellow' | 'blue' | 'gree
 }
 
 export default function DashboardPage() {
-  const user = getCurrentUser();
+  const user = currentUser();
   const navigate = useNavigate();
   const [cancelModal, setCancelModal] = React.useState<string | null>(null);
   const [cancelError, setCancelError] = React.useState('');
@@ -27,15 +28,16 @@ export default function DashboardPage() {
 
   if (!user) { navigate('/login'); return null; }
 
-  const bookings = getBookingsByUser(user.id).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  const memberships = getMembersByUser(user.id)
+  const bookings = userBookings(user.id).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const memberships = userMemberships(user.id)
     .map(member => ({ member, org: getOrgById(member.organizationId) }))
     .filter(m => m.org);
-  const notifications = getNotificationsByUser(user.id).slice(0, 10);
+  const canCreateOrg = memberships.length === 0 || memberships.some(({ member }) => member.role === 'OWNER');
+  const notifications = userNotifications(user.id).slice(0, 10);
   const unreadCount = notifications.filter(n => !n.readAt).length;
 
   const handleCancel = (bookingId: string) => {
-    void cancelBookingByUser(user, bookingId).then((result) => {
+    void cancelByUser(user, bookingId).then((result) => {
       if (!result.success) { setCancelError(result.error || 'Не удалось отменить заявку'); return; }
       setCancelModal(null);
       setRefresh(r => r + 1);
@@ -47,8 +49,19 @@ export default function DashboardPage() {
     navigate('/org');
   };
 
-  const handleMarkRead = (notifId: string) => {
-    void markNotificationRead(notifId).then(() => setRefresh(r => r + 1));
+  const openNotification = (n: Notification) => {
+    void readNotification(n.id).then(() => setRefresh(r => r + 1));
+    if (!n.bookingId) return;
+    const booking = getBookingById(n.bookingId);
+    if (!booking) return;
+    if (booking.userId === user.id) {
+      navigate(`/bookings/${booking.id}`);
+      return;
+    }
+    if (canEditBookings(user, booking.organizationId)) {
+      setCurrentOrg(booking.organizationId);
+      navigate(`/org/bookings/${booking.id}`);
+    }
   };
 
   return (
@@ -76,9 +89,6 @@ export default function DashboardPage() {
 
           {bookings.length === 0 ? (
             <Card className="p-10 text-center" premium>
-              <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-[#f4f1ea] to-[#e8e4dc] flex items-center justify-center">
-                <span className="text-2xl">📋</span>
-              </div>
               <p className="text-[#64748b] mb-4">У вас пока нет бронирований</p>
               <Link to="/" className="text-[#1e3a5f] hover:text-[#d4a853] font-semibold transition-colors inline-flex items-center gap-1">
                 Найти помещение <ArrowRight className="w-4 h-4" />
@@ -130,7 +140,7 @@ export default function DashboardPage() {
                         )}
                       </div>
                       <div className="flex items-center gap-3">
-                        <Link to={`/rooms/${room?.slug}`} className="text-sm text-[#1e3a5f] hover:text-[#d4a853] font-medium transition-colors">
+                        <Link to={`/bookings/${booking.id}`} className="text-sm text-[#1e3a5f] hover:text-[#d4a853] font-medium transition-colors">
                           Подробнее →
                         </Link>
                         {canCancel && (
@@ -172,9 +182,11 @@ export default function DashboardPage() {
             ) : (
               <p className="text-sm text-[#94a3b8] mb-3">Вы не являетесь участником организации</p>
             )}
-            <Link to="/org/new" className="text-sm text-[#1e3a5f] hover:text-[#d4a853] font-semibold transition-colors inline-flex items-center gap-1">
-              <Plus className="w-3.5 h-3.5" /> Создать организацию
-            </Link>
+            {canCreateOrg && (
+              <Link to="/org/new" className="text-sm text-[#1e3a5f] hover:text-[#d4a853] font-semibold transition-colors inline-flex items-center gap-1">
+                <Plus className="w-3.5 h-3.5" /> Создать организацию
+              </Link>
+            )}
           </Card>
 
           <Card className="p-5" premium>
@@ -182,7 +194,7 @@ export default function DashboardPage() {
               <Bell className="w-5 h-5 text-[#d4a853]" />
               Уведомления
               {unreadCount > 0 && (
-                <span className="ml-auto bg-gradient-to-r from-rose-500 to-red-500 text-white text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">
+                <span className="ml-auto bg-rose-500 text-white text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">
                   {unreadCount}
                 </span>
               )}
@@ -194,8 +206,8 @@ export default function DashboardPage() {
                 {notifications.map(n => (
                   <div
                     key={n.id}
-                    className={`p-3 rounded-lg text-sm cursor-pointer transition-all ${!n.readAt ? 'bg-gradient-to-r from-amber-50/50 to-transparent border border-amber-100 hover:border-amber-200' : 'hover:bg-[#faf8f3]'}`}
-                    onClick={() => handleMarkRead(n.id)}
+                    className={`p-3 rounded-lg text-sm cursor-pointer transition-all ${!n.readAt ? 'bg-amber-50 border border-amber-100 hover:border-amber-200' : 'hover:bg-[#faf8f3]'}`}
+                    onClick={() => openNotification(n)}
                   >
                     <div className="font-semibold text-[#0f1729] text-xs">{n.title}</div>
                     <div className="text-[11px] text-[#64748b] mt-0.5">{n.message}</div>

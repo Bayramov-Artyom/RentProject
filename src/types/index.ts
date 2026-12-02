@@ -12,18 +12,32 @@ export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'AWAITING_PAYMENT' | 'PAID
 export type PaymentMethod = 'ONSITE' | 'INVOICE' | 'BANK_TRANSFER' | 'EXTERNAL_LINK' | 'SBP_QR' | 'MANUAL';
 export type PaymentStatus = 'NOT_REQUIRED' | 'PENDING' | 'AWAITING' | 'PAID' | 'REFUNDED';
 
-export type NotificationType = 'BOOKING_CREATED' | 'BOOKING_CONFIRMED' | 'BOOKING_REJECTED' | 'BOOKING_AWAITING_PAYMENT' | 'BOOKING_PAID' | 'BOOKING_CANCELLED';
+export type NotificationType =
+  | 'BOOKING_CREATED'
+  | 'BOOKING_CONFIRMED'
+  | 'BOOKING_REJECTED'
+  | 'BOOKING_AWAITING_PAYMENT'
+  | 'BOOKING_PAID'
+  | 'BOOKING_CANCELLED'
+  | 'BOOKING_MESSAGE'
+  | 'BOOKING_CHAT_OPEN';
 
 export type ReviewRating = 1 | 2 | 3 | 4 | 5;
 export type ReviewSort = 'newest' | 'highest' | 'lowest';
+export type EntityType = 'INDIVIDUAL' | 'LEGAL_ENTITY';
+export type PublicationStatus = 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
 
 export interface User {
   id: string;
   email: string;
-  passwordHash?: string;
   name: string;
   phone?: string;
+  entityType: EntityType;
   role: GlobalRole;
+  /** Только для текущего пользователя (админ площадки) */
+  totpEnabled?: boolean;
+  /** Видно суперадмину площадки */
+  blocked?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -34,7 +48,12 @@ export interface Organization {
   slug: string;
   description?: string;
   logo?: string;
+  entityType: EntityType;
   ownerId: string;
+  trusted: boolean;
+  trustedAt?: string;
+  /** 0–100; для активных участников организации при бронировании её помещений */
+  employeeDiscountPercent: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -67,10 +86,21 @@ export interface Room {
   pricePerWeek?: number;
   pricePerMonth?: number;
   currency: string;
+  /** @deprecated часы работы задаются через openTime/closeTime */
   minBookingDuration: number;
   maxBookingDuration?: number;
+  openTime: string;
+  closeTime: string;
   status: RoomStatus;
+  publicationStatus: PublicationStatus;
+  publicationNote?: string;
+  reviewedAt?: string;
   photos: RoomPhoto[];
+  egrnVerified: boolean;
+  notApartmentConfirmed: boolean;
+  hasEgrnDocument?: boolean;
+  egrnFileName?: string;
+  egrnUploadedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -96,10 +126,22 @@ export interface Booking {
   paymentInstructions?: string;
   paymentReference?: string;
   totalPrice: number;
+  originalPrice?: number;
+  discountPercent?: number;
   comment?: string;
   rejectionReason?: string;
+  chatClaimedBy?: string;
+  chatClaimedAt?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface BookingMessage {
+  id: string;
+  bookingId: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
 }
 
 export interface Notification {
@@ -108,6 +150,7 @@ export interface Notification {
   type: NotificationType;
   title: string;
   message: string;
+  bookingId?: string;
   readAt?: string;
   createdAt: string;
 }
@@ -119,6 +162,8 @@ export interface Review {
   bookingId: string;
   rating: ReviewRating;
   text: string;
+  /** Скрыт модерацией площадки */
+  hidden?: boolean;
   createdAt: string;
 }
 
@@ -194,4 +239,16 @@ export const VISIBILITY_LABELS: Record<RoomVisibility, string> = {
   PUBLIC: 'Публичное',
   EMPLOYEES_ONLY: 'Только для сотрудников',
   UNLISTED: 'Скрытое',
+};
+
+export const ENTITY_TYPE_LABELS: Record<EntityType, string> = {
+  INDIVIDUAL: 'Физическое лицо',
+  LEGAL_ENTITY: 'Юридическое лицо',
+};
+
+export const PUBLICATION_STATUS_LABELS: Record<PublicationStatus, string> = {
+  DRAFT: 'Черновик',
+  PENDING_REVIEW: 'На модерации',
+  APPROVED: 'Одобрено',
+  REJECTED: 'Отклонено',
 };

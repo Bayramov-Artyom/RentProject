@@ -1,35 +1,65 @@
 import type { User, Room, Booking } from '../types';
-import { getMemberByOrgAndUser } from './db';
+import { orgMember } from './db';
 
-export function canViewRoom(user: User | null, room: Room): boolean {
+export function isSiteAdmin(user: User | null): boolean {
+  return Boolean(user && user.role === 'GLOBAL_ADMIN');
+}
+
+export function canSeeRoom(user: User | null, room: Room): boolean {
+  if (isSiteAdmin(user)) return true;
   if (room.visibility === 'PUBLIC') return true;
   if (room.visibility === 'EMPLOYEES_ONLY' || room.visibility === 'UNLISTED') {
     if (!user) return false;
-    const member = getMemberByOrgAndUser(room.organizationId, user.id);
+    const member = orgMember(room.organizationId, user.id);
     return member !== undefined && member.status === 'ACTIVE';
   }
   return false;
 }
 
-export function canCreateBooking(user: User | null, room: Room): boolean {
+export function canBook(user: User | null, room: Room): boolean {
   if (!user) return false;
   if (room.status !== 'ACTIVE') return false;
-  return canViewRoom(user, room);
+  if (isSiteAdmin(user)) return canSeeRoom(user, room);
+  return canSeeRoom(user, room);
 }
 
-export function canManageBooking(user: User | null, booking: Booking): boolean {
+export function canEditBooking(user: User | null, booking: Booking): boolean {
   if (!user) return false;
-  // User can manage their own bookings (cancel)
+  if (isSiteAdmin(user)) return true;
   if (booking.userId === user.id) return true;
-  // Org admin/owner can manage bookings for their org
-  const member = getMemberByOrgAndUser(booking.organizationId, user.id);
-  if (member && (member.role === 'OWNER' || member.role === 'ADMIN')) return true;
-  return false;
+  return canEditBookings(user, booking.organizationId);
 }
 
-export function canManageOrg(user: User | null, orgId: string): { canManage: boolean; role?: string } {
+/** Владелец, админ орг. или суперадмин площадки: заявки, чат */
+export function canEditBookings(user: User | null, orgId: string): boolean {
+  if (!user) return false;
+  if (isSiteAdmin(user)) return true;
+  const member = orgMember(orgId, user.id);
+  return Boolean(member && member.status === 'ACTIVE' && (member.role === 'OWNER' || member.role === 'ADMIN'));
+}
+
+/** Владелец орг. или суперадмин: карточки помещений */
+export function canEditRooms(user: User | null, orgId: string): boolean {
+  if (isSiteAdmin(user)) return true;
+  return isOrgOwner(user, orgId);
+}
+
+export function canEditStaff(user: User | null, orgId: string): boolean {
+  if (isSiteAdmin(user)) return true;
+  return isOrgOwner(user, orgId);
+}
+
+/** Настройки организации */
+export function canEditOrg(user: User | null, orgId: string): boolean {
+  if (isSiteAdmin(user)) return true;
+  return isOrgOwner(user, orgId);
+}
+
+/** @deprecated используйте canEditRooms / canEditBookings */
+export function canEditOrgLegacy(user: User | null, orgId: string): { canManage: boolean; role?: string } {
   if (!user) return { canManage: false };
-  const member = getMemberByOrgAndUser(orgId, user.id);
+  if (isSiteAdmin(user)) return { canManage: true, role: 'SITE_ADMIN' };
+  const member = orgMember(orgId, user.id);
   if (!member || member.status !== 'ACTIVE') return { canManage: false };
   if (member.role === 'OWNER' || member.role === 'ADMIN') return { canManage: true, role: member.role };
   return { canManage: false };
@@ -37,12 +67,14 @@ export function canManageOrg(user: User | null, orgId: string): { canManage: boo
 
 export function isOrgOwner(user: User | null, orgId: string): boolean {
   if (!user) return false;
-  const member = getMemberByOrgAndUser(orgId, user.id);
+  // Суперадмин площадки имеет все права владельца в любой организации
+  if (isSiteAdmin(user)) return true;
+  const member = orgMember(orgId, user.id);
   return member !== undefined && member.role === 'OWNER' && member.status === 'ACTIVE';
 }
 
 export function getUserOrgRole(userId: string, orgId: string): string | null {
-  const member = getMemberByOrgAndUser(orgId, userId);
+  const member = orgMember(orgId, userId);
   if (!member || member.status !== 'ACTIVE') return null;
   return member.role;
 }

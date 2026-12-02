@@ -2,8 +2,8 @@ import React from 'react';
 import type { Booking, PaymentMethod, User } from '../../types';
 import { PAYMENT_METHOD_LABELS } from '../../types';
 import {
-  confirmBooking, rejectBooking, requestPayment, markBookingPaid, completeBooking, cancelBookingByOrg,
-  canCompleteBooking, isBookingActive, type ActionResult,
+  confirmBooking, rejectBooking, requestPayment, markPaid, completeBooking, cancelByOrg,
+  canComplete, bookingActive, type ActionResult,
 } from '../../lib/booking';
 import { formatPrice } from '../../lib/utils';
 import { Button, Modal, Select, Textarea } from '../ui';
@@ -26,7 +26,7 @@ export function BookingActions({ booking, user, onChange }: BookingActionsProps)
   const [pending, setPending] = React.useState(false);
   const pendingRef = React.useRef(false);
 
-  if (!isBookingActive(booking)) return null;
+  if (!bookingActive(booking)) return null;
 
   const needsPayment = booking.totalPrice > 0;
 
@@ -85,10 +85,10 @@ export function BookingActions({ booking, user, onChange }: BookingActionsProps)
             <CreditCard className="w-3.5 h-3.5 mr-1" /> Отметить оплаченной
           </Button>
         )}
-        {canCompleteBooking(booking) && (
+        {canComplete(booking) && (
           <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(completeBooking(user, booking.id))}>Завершить</Button>
         )}
-        <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(cancelBookingByOrg(user, booking.id))}>Отменить</Button>
+        <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(cancelByOrg(user, booking.id))}>Отменить</Button>
       </div>
       {!modal && errorBox}
 
@@ -126,7 +126,7 @@ export function BookingActions({ booking, user, onChange }: BookingActionsProps)
           {errorBox}
           <div className="flex gap-3 justify-end">
             <Button variant="secondary" onClick={closeModal}>Отмена</Button>
-            <Button variant="gold" disabled={pending} onClick={() => run(markBookingPaid(user, booking.id, paymentMethod))}>Подтвердить оплату</Button>
+            <Button variant="gold" disabled={pending} onClick={() => run(markPaid(user, booking.id, paymentMethod))}>Подтвердить оплату</Button>
           </div>
         </div>
       </Modal>

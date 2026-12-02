@@ -1,13 +1,15 @@
-import React from 'react';
+﻿import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { register } from '../lib/auth';
-import { Input, Button } from '../components/ui';
+import { Input, Button, Select } from '../components/ui';
+import { ENTITY_TYPE_LABELS, type EntityType } from '../types';
 import { Building2, ArrowRight } from 'lucide-react';
 
 export default function RegisterPage() {
   const [name, setName] = React.useState('');
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
+  const [entityType, setEntityType] = React.useState<EntityType>('INDIVIDUAL');
   const [error, setError] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const navigate = useNavigate();
@@ -16,7 +18,7 @@ export default function RegisterPage() {
     e.preventDefault();
     setError('');
     setLoading(true);
-    void register(name, email, password).then((result) => {
+    void register(name, email, password, entityType).then((result) => {
       if (result.success) {
         navigate('/dashboard');
         window.location.reload();
@@ -34,11 +36,11 @@ export default function RegisterPage() {
 
       <div className="w-full max-w-md relative animate-fade-in-up">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-[#0f1729] to-[#1e3a5f] mb-5 shadow-lg shadow-[#0f1729]/20">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[var(--btn-bg)] text-[var(--btn-fg)] border border-[var(--btn-border)] mb-5 shadow-lg shadow-[#0f1729]/20">
             <Building2 className="w-7 h-7 text-[#d4a853]" />
           </div>
           <h1 className="text-2xl font-bold text-[#0f1729] mb-2">Создайте аккаунт</h1>
-          <p className="text-[#64748b]">Начните бронировать помещения прямо сейчас</p>
+          <p className="text-[#64748b]">Укажите, кто будет размещать объявления: физлицо или организация</p>
         </div>
 
         <div className="bg-white rounded-2xl shadow-xl shadow-[#0f1729]/5 border border-[#e8e4dc] p-7 animate-scale-in">
@@ -61,15 +63,22 @@ export default function RegisterPage() {
               placeholder="your@email.com"
               required
             />
+            <Select
+              id="entityType"
+              label="Кто создаёт объявления"
+              value={entityType}
+              onChange={e => setEntityType(e.target.value as EntityType)}
+              options={Object.entries(ENTITY_TYPE_LABELS).map(([value, label]) => ({ value, label }))}
+            />
             <Input
               id="password"
               label="Пароль"
               type="password"
               value={password}
               onChange={e => setPassword(e.target.value)}
-              placeholder="Минимум 6 символов"
+              placeholder="Минимум 8 символов"
               required
-              minLength={6}
+              minLength={8}
             />
             {error && (
               <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-lg text-sm animate-fade-in">

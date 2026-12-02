@@ -1,7 +1,13 @@
-import type { User } from '../types';
-import { getMe, loginRequest, logoutRequest, registerRequest } from './db';
+import type { EntityType, User } from '../types';
+import {
+  getMe,
+  loginRequest,
+  logoutRequest,
+  registerRequest,
+  verifyTotpReq,
+} from './db';
 
-export function getCurrentUser(): User | null {
+export function currentUser(): User | null {
   return getMe();
 }
 
@@ -13,8 +19,12 @@ export function login(email: string, password: string) {
   return loginRequest(email, password);
 }
 
-export function register(name: string, email: string, password: string) {
-  return registerRequest(name, email, password);
+export function verifyTotpLogin(challengeToken: string, code: string) {
+  return verifyTotpReq(challengeToken, code);
+}
+
+export function register(name: string, email: string, password: string, entityType: EntityType) {
+  return registerRequest(name, email, password, entityType);
 }
 
 export function logout() {

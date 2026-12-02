@@ -1,8 +1,8 @@
-import React from 'react';
+﻿import React from 'react';
 import { Link } from 'react-router-dom';
 import type { Room } from '../../types';
 import { ROOM_TYPE_LABELS } from '../../types';
-import { getRoomRating } from '../../lib/reviews';
+import { roomRating } from '../../lib/reviews';
 import { cn } from '../../lib/utils';
 import { RoomPhotoGallery } from './RoomPhotoGallery';
 import { MapPin, Users, Maximize, ArrowUpRight, Star } from 'lucide-react';
@@ -18,7 +18,7 @@ export function RoomCard({ room }: RoomCardProps) {
     : room.pricePerMonth || 0;
 
   const priceUnit = room.rentType === 'HOURLY' ? '/час' : room.rentType === 'DAILY' ? '/день' : room.rentType === 'WEEKLY' ? '/нед' : '/мес';
-  const rating = getRoomRating(room.id);
+  const rating = roomRating(room.id);
   const photoCount = room.photos?.length || 0;
 
   return (
@@ -35,7 +35,7 @@ export function RoomCard({ room }: RoomCardProps) {
           linkTo={`/rooms/${room.slug}`}
         />
 
-        <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-t from-[#0f1729]/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+        <div className="pointer-events-none absolute inset-0 z-[1] bg-[#0f1729]/40 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
 
         <div className="pointer-events-none absolute top-3 left-3 z-[3] flex gap-1.5">
           {room.status === 'INACTIVE' && (

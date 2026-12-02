@@ -1,5 +1,6 @@
 import type {
   Booking,
+  BookingMessage,
   Notification,
   Organization,
   OrganizationMember,
@@ -14,6 +15,7 @@ export interface AppState {
   members: OrganizationMember[];
   rooms: Room[];
   bookings: Booking[];
+  bookingMessages: BookingMessage[];
   notifications: Notification[];
   reviews: Review[];
 }
@@ -29,15 +31,23 @@ type ApiPayload = {
   booking?: Booking;
   member?: OrganizationMember;
   review?: Review;
+  message?: BookingMessage;
+  requiresTotp?: boolean;
+  challengeToken?: string;
+  totpEnabled?: boolean;
+  secret?: string;
+  otpauthUrl?: string;
+  qrDataUrl?: string;
 };
 
-const TOKEN_KEY = 'rent_token';
+const TOKEN_KEY = 'rentslot_token';
 const emptyState = (): AppState => ({
   users: [],
   organizations: [],
   members: [],
   rooms: [],
   bookings: [],
+  bookingMessages: [],
   notifications: [],
   reviews: [],
 });
@@ -70,6 +80,7 @@ function applySnapshot(data: ApiPayload) {
     members: data.state?.members ?? [],
     rooms: data.state?.rooms ?? [],
     bookings: data.state?.bookings ?? [],
+    bookingMessages: data.state?.bookingMessages ?? [],
     notifications: data.state?.notifications ?? [],
     reviews: data.state?.reviews ?? [],
   };
@@ -100,7 +111,9 @@ async function execute(path: string, options: RequestInit, mode: 'read' | 'write
     }
   }
 
-  const isAuthAttempt = path === '/api/auth/login' || path === '/api/auth/register';
+  const isAuthAttempt = path === '/api/auth/login'
+    || path === '/api/auth/register'
+    || path === '/api/auth/totp/verify';
   if (response.status === 401 && !isAuthAttempt) {
     localStorage.removeItem(TOKEN_KEY);
     me = null;
@@ -128,32 +141,126 @@ export function apiRequest(path: string, options: RequestInit = {}, mode: 'read'
 }
 
 export async function loadState(): Promise<void> {
-  localStorage.removeItem('rent_session');
+  localStorage.removeItem('rentslot_session');
   await apiRequest('/api/bootstrap');
 }
 
-export async function loginRequest(email: string, password: string): Promise<{ success: boolean; error?: string; user?: User }> {
+export async function loginRequest(
+  email: string,
+  password: string,
+): Promise<{ success: boolean; error?: string; user?: User; requiresTotp?: boolean; challengeToken?: string }> {
   try {
+    localStorage.removeItem(TOKEN_KEY);
+    me = null;
     const data = await apiRequest('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }, 'write');
+    if (data.requiresTotp && data.challengeToken) {
+      return { success: false, requiresTotp: true, challengeToken: data.challengeToken };
+    }
     return { success: true, user: data.user || undefined };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : 'Ошибка входа' };
   }
 }
 
-export async function registerRequest(name: string, email: string, password: string): Promise<{ success: boolean; error?: string; user?: User }> {
+export async function verifyTotpReq(
+  challengeToken: string,
+  code: string,
+): Promise<{ success: boolean; error?: string; user?: User }> {
+  try {
+    const data = await apiRequest('/api/auth/totp/verify', {
+      method: 'POST',
+      body: JSON.stringify({ challengeToken, code }),
+    }, 'write');
+    return { success: true, user: data.user || undefined };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Ошибка проверки кода' };
+  }
+}
+
+export async function beginTotpSetup(): Promise<{ secret: string; otpauthUrl: string; qrDataUrl: string }> {
+  const data = await apiRequest('/api/auth/totp/setup', { method: 'POST' }, 'write');
+  if (!data.secret || !data.otpauthUrl || !data.qrDataUrl) {
+    throw new Error('Не удалось начать настройку TOTP');
+  }
+  return { secret: data.secret, otpauthUrl: data.otpauthUrl, qrDataUrl: data.qrDataUrl };
+}
+
+export async function confirmTotpSetup(code: string): Promise<void> {
+  await apiRequest('/api/auth/totp/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ code }),
+  }, 'write');
+}
+
+export async function disableTotpSetup(code: string): Promise<void> {
+  await apiRequest('/api/auth/totp/disable', {
+    method: 'POST',
+    body: JSON.stringify({ code }),
+  }, 'write');
+}
+
+export async function registerRequest(
+  name: string,
+  email: string,
+  password: string,
+  entityType: User['entityType'],
+): Promise<{ success: boolean; error?: string; user?: User }> {
   try {
     const data = await apiRequest('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ name, email, password }),
+      body: JSON.stringify({ name, email, password, entityType }),
     }, 'write');
     return { success: true, user: data.user || undefined };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : 'Ошибка регистрации' };
   }
+}
+
+export async function uploadEgrn(roomId: string, file: File, notApartmentConfirmed: boolean): Promise<void> {
+  const token = localStorage.getItem(TOKEN_KEY);
+  const form = new FormData();
+  form.append('file', file);
+  form.append('notApartmentConfirmed', String(notApartmentConfirmed));
+  const response = await fetch(`/api/rooms/${roomId}/egrn`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    body: form,
+  });
+  const text = await response.text();
+  let data: ApiPayload = {};
+  if (text) {
+    try { data = JSON.parse(text) as ApiPayload; } catch { throw new Error('Сервер вернул некорректный ответ'); }
+  }
+  if (!response.ok) throw new Error(data.error || 'Не удалось загрузить выписку ЕГРН');
+  if (data.state) {
+    commit += 1;
+    applySnapshot(data);
+  }
+}
+
+export async function reviewPublication(
+  roomId: string,
+  decision: 'APPROVE' | 'REJECT',
+  note?: string,
+): Promise<Room> {
+  const result = await apiRequest(`/api/rooms/${roomId}/review`, {
+    method: 'POST',
+    body: JSON.stringify({ decision, note }),
+  }, 'write');
+  if (!result.room) throw new Error('Сервер не вернул помещение');
+  return result.room;
+}
+
+export async function setOrgTrusted(orgId: string, trusted: boolean): Promise<Organization> {
+  const result = await apiRequest(`/api/organizations/${orgId}/trust`, {
+    method: 'POST',
+    body: JSON.stringify({ trusted }),
+  }, 'write');
+  if (!result.organization) throw new Error('Сервер не вернул организацию');
+  return result.organization;
 }
 
 export async function logoutRequest(): Promise<void> {
@@ -164,9 +271,10 @@ export async function logoutRequest(): Promise<void> {
     emit();
   }
   localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem('rent_session');
+  localStorage.removeItem('rentslot_session');
 }
 
+export function getUsers(): User[] { return state.users.slice(); }
 export function getUserById(id: string): User | undefined {
   return state.users.find((user) => user.id === id);
 }
@@ -178,7 +286,12 @@ export function getOrganizations(): Organization[] { return state.organizations.
 export function getOrgById(id: string): Organization | undefined { return state.organizations.find((org) => org.id === id); }
 export function getOrgBySlug(slug: string): Organization | undefined { return state.organizations.find((org) => org.slug === slug); }
 
-export async function createOrganization(data: { name: string; description?: string; logo?: string }): Promise<Organization> {
+export async function createOrganization(data: {
+  name: string;
+  description?: string;
+  logo?: string;
+  entityType?: Organization['entityType'];
+}): Promise<Organization> {
   const result = await apiRequest('/api/organizations', { method: 'POST', body: JSON.stringify(data) }, 'write');
   if (!result.organization) throw new Error('Сервер не вернул организацию');
   return result.organization;
@@ -190,13 +303,27 @@ export async function updateOrganization(id: string, data: Partial<Organization>
 }
 
 export function getMembers(): OrganizationMember[] { return state.members.slice(); }
-export function getMemberByOrgAndUser(orgId: string, userId: string): OrganizationMember | undefined {
-  return state.members.find((member) => member.organizationId === orgId && member.userId === userId);
+export function orgMember(orgId: string, userId: string): OrganizationMember | undefined {
+  const found = state.members.find((member) => member.organizationId === orgId && member.userId === userId);
+  if (found) return found;
+  // Суперадмин без membership в орг. — виртуальная роль OWNER для UI-проверок
+  if (me && me.id === userId && me.role === 'GLOBAL_ADMIN' && state.organizations.some((org) => org.id === orgId)) {
+    return {
+      id: `site-admin-view:${orgId}`,
+      organizationId: orgId,
+      userId,
+      role: 'OWNER',
+      status: 'ACTIVE',
+      invitedAt: new Date(0).toISOString(),
+      joinedAt: new Date(0).toISOString(),
+    };
+  }
+  return undefined;
 }
-export function getMembersByOrg(orgId: string): OrganizationMember[] {
+export function orgMembers(orgId: string): OrganizationMember[] {
   return state.members.filter((member) => member.organizationId === orgId);
 }
-export function getMembersByUser(userId: string): OrganizationMember[] {
+export function userMemberships(userId: string): OrganizationMember[] {
   return state.members.filter((member) => member.userId === userId && member.status === 'ACTIVE');
 }
 
@@ -221,7 +348,7 @@ export async function deleteMember(id: string): Promise<void> {
 export function getRooms(): Room[] { return state.rooms.slice(); }
 export function getRoomById(id: string): Room | undefined { return state.rooms.find((room) => room.id === id); }
 export function getRoomBySlug(slug: string): Room | undefined { return state.rooms.find((room) => room.slug === slug); }
-export function getRoomsByOrg(orgId: string): Room[] { return state.rooms.filter((room) => room.organizationId === orgId); }
+export function orgRooms(orgId: string): Room[] { return state.rooms.filter((room) => room.organizationId === orgId); }
 
 export async function createRoom(data: Partial<Omit<Room, 'area'>> & { area?: number | null; organizationId: string; name: string; address: string }): Promise<Room> {
   const result = await apiRequest('/api/rooms', { method: 'POST', body: JSON.stringify(data) }, 'write');
@@ -236,21 +363,62 @@ export async function updateRoom(id: string, data: Partial<Omit<Room, 'area'>> &
 
 export function getBookings(): Booking[] { return state.bookings.slice(); }
 export function getBookingById(id: string): Booking | undefined { return state.bookings.find((booking) => booking.id === id); }
-export function getBookingsByRoom(roomId: string): Booking[] { return state.bookings.filter((booking) => booking.roomId === roomId); }
-export function getBookingsByUser(userId: string): Booking[] { return state.bookings.filter((booking) => booking.userId === userId); }
-export function getBookingsByOrg(orgId: string): Booking[] { return state.bookings.filter((booking) => booking.organizationId === orgId); }
+export function roomBookings(roomId: string): Booking[] { return state.bookings.filter((booking) => booking.roomId === roomId); }
+export function userBookings(userId: string): Booking[] { return state.bookings.filter((booking) => booking.userId === userId); }
+export function orgBookings(orgId: string): Booking[] { return state.bookings.filter((booking) => booking.organizationId === orgId); }
 
 export function getReviews(): Review[] { return state.reviews.slice(); }
-export function getReviewsByRoom(roomId: string): Review[] { return state.reviews.filter((review) => review.roomId === roomId); }
-export function getReviewByBooking(bookingId: string): Review | undefined { return state.reviews.find((review) => review.bookingId === bookingId); }
+export function roomReviews(roomId: string): Review[] {
+  return state.reviews.filter((review) => review.roomId === roomId && !review.hidden);
+}
+
+export async function hideReview(reviewId: string, hidden = true): Promise<void> {
+  await apiRequest(`/api/reviews/${reviewId}/hide`, {
+    method: 'POST',
+    body: JSON.stringify({ hidden }),
+  }, 'write');
+}
+
+export async function setUserBlocked(userId: string, blocked: boolean): Promise<void> {
+  await apiRequest(`/api/users/${userId}/block`, {
+    method: 'POST',
+    body: JSON.stringify({ blocked }),
+  }, 'write');
+}
+export function reviewByBooking(bookingId: string): Review | undefined { return state.reviews.find((review) => review.bookingId === bookingId); }
 
 export function getNotifications(): Notification[] { return state.notifications.slice(); }
-export function getNotificationsByUser(userId: string): Notification[] {
+export function userNotifications(userId: string): Notification[] {
+  // ЛК и шапка — только свои уведомления (даже у суперадмина).
   return state.notifications
     .filter((notification) => notification.userId === userId)
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
-export async function markNotificationRead(id: string): Promise<void> {
+export async function readNotification(id: string): Promise<void> {
   await apiRequest(`/api/notifications/${id}/read`, { method: 'POST' }, 'write');
+}
+
+export function bookingMessages(bookingId: string): BookingMessage[] {
+  return state.bookingMessages
+    .filter((message) => message.bookingId === bookingId)
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+}
+
+export async function sendBookingMsg(bookingId: string, body: string): Promise<BookingMessage> {
+  const result = await apiRequest(`/api/bookings/${bookingId}/messages`, {
+    method: 'POST',
+    body: JSON.stringify({ body }),
+  }, 'write');
+  if (!result.message) throw new Error('Сервер не вернул сообщение');
+  return result.message;
+}
+
+export async function claimChat(bookingId: string, claim: boolean): Promise<Booking> {
+  const result = await apiRequest(`/api/bookings/${bookingId}/chat-claim`, {
+    method: 'POST',
+    body: JSON.stringify({ claim }),
+  }, 'write');
+  if (!result.booking) throw new Error('Сервер не вернул заявку');
+  return result.booking;
 }

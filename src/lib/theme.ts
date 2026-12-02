@@ -1,7 +1,7 @@
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
 
-const THEME_KEY = 'rent_theme';
+const THEME_KEY = 'rentslot_theme';
 
 export function getThemePreference(): ThemePreference {
   const saved = localStorage.getItem(THEME_KEY);

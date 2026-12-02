@@ -1,24 +1,23 @@
-import React from 'react';
+﻿import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { getRoomBySlug } from '../lib/db';
-import { getCurrentUser } from '../lib/auth';
-import { canViewRoom, canCreateBooking } from '../lib/permissions';
-import { createNewBooking } from '../lib/booking';
+import { getOrgById, getRoomBySlug } from '../lib/db';
+import { currentUser } from '../lib/auth';
+import { canSeeRoom, canBook } from '../lib/permissions';
+import { placeBooking } from '../lib/booking';
 import { AvailabilityCalendar } from '../components/rooms/AvailabilityCalendar';
 import { RoomPhotoGallery } from '../components/rooms/RoomPhotoGallery';
 import { RoomReviews } from '../components/rooms/RoomReviews';
 import { StarRating } from '../components/rooms/StarRating';
 import { BookingForm } from '../components/bookings/BookingForm';
-import { Badge } from '../components/ui';
-import { ROOM_TYPE_LABELS, RENT_TYPE_LABELS, VISIBILITY_LABELS } from '../types';
-import { getRoomRating } from '../lib/reviews';
+import { ENTITY_TYPE_LABELS, ROOM_TYPE_LABELS, RENT_TYPE_LABELS, VISIBILITY_LABELS } from '../types';
+import { roomRating } from '../lib/reviews';
 import { formatPrice, toDateInputValue } from '../lib/utils';
 import { MapPin, Users, Maximize, Clock, Shield, ArrowLeft, CheckCircle2 } from 'lucide-react';
 
 export default function RoomDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const user = getCurrentUser();
+  const user = currentUser();
   const [submitting, setSubmitting] = React.useState(false);
   const [success, setSuccess] = React.useState(false);
   const [bookingError, setBookingError] = React.useState('');
@@ -42,7 +41,7 @@ export default function RoomDetailPage() {
   if (!room) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-20 text-center animate-fade-in">
-        <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-[#f4f1ea] to-[#e8e4dc] flex items-center justify-center">
+        <div className="w-20 h-20 mx-auto mb-6 bg-[var(--surface-muted)] flex items-center justify-center">
           <span className="text-3xl">🔍</span>
         </div>
         <h2 className="text-xl font-bold text-[#0f1729] mb-2">Помещение не найдено</h2>
@@ -54,10 +53,10 @@ export default function RoomDetailPage() {
     );
   }
 
-  if (!canViewRoom(user, room)) {
+  if (!canSeeRoom(user, room)) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-20 text-center animate-fade-in">
-        <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-violet-50 to-violet-100 flex items-center justify-center">
+        <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-violet-50 flex items-center justify-center">
           <Shield className="w-8 h-8 text-violet-600" />
         </div>
         <h2 className="text-xl font-bold text-[#0f1729] mb-2">Доступ ограничен</h2>
@@ -73,19 +72,20 @@ export default function RoomDetailPage() {
     );
   }
 
+  const org = getOrgById(room.organizationId);
   const price = room.rentType === 'HOURLY' ? room.pricePerHour || 0
     : room.rentType === 'DAILY' ? room.pricePerDay || 0
     : room.rentType === 'WEEKLY' ? room.pricePerWeek || 0
     : room.pricePerMonth || 0;
 
   const priceUnit = room.rentType === 'HOURLY' ? '/час' : room.rentType === 'DAILY' ? '/день' : room.rentType === 'WEEKLY' ? '/неделю' : '/месяц';
-  const roomRating = getRoomRating(room.id);
+  const rating = roomRating(room.id);
 
   const handleBooking = (data: { startsAt: string; endsAt: Date; comment: string; totalPrice: number }) => {
     if (!user) { navigate('/login'); return; }
     setSubmitting(true);
     setBookingError('');
-    void createNewBooking({
+    void placeBooking({
       roomId: room.id, userId: user.id,
       startsAt: data.startsAt, endsAt: data.endsAt.toISOString(),
       comment: data.comment, totalPrice: data.totalPrice,
@@ -99,7 +99,7 @@ export default function RoomDetailPage() {
   if (success) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-20 text-center animate-fade-in-up">
-        <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-gradient-to-br from-emerald-50 to-emerald-100 flex items-center justify-center animate-scale-in">
+        <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-emerald-50 flex items-center justify-center animate-scale-in">
           <CheckCircle2 className="w-10 h-10 text-emerald-600" />
         </div>
         <h2 className="text-2xl font-bold text-[#0f1729] mb-3">Заявка отправлена!</h2>
@@ -131,17 +131,25 @@ export default function RoomDetailPage() {
           <div>
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
-                <div className="flex items-center gap-2 mb-2">
-                  <Badge variant="navy">{ROOM_TYPE_LABELS[room.roomType]}</Badge>
-                  <Badge variant="gold">{RENT_TYPE_LABELS[room.rentType]}</Badge>
-                  {room.visibility === 'EMPLOYEES_ONLY' && <Badge variant="purple">{VISIBILITY_LABELS[room.visibility]}</Badge>}
-                </div>
+                <p className="text-sm text-[#64748b] mb-2">
+                  {[
+                    ROOM_TYPE_LABELS[room.roomType],
+                    RENT_TYPE_LABELS[room.rentType],
+                    org ? ENTITY_TYPE_LABELS[org.entityType] : null,
+                    room.visibility === 'EMPLOYEES_ONLY' ? VISIBILITY_LABELS[room.visibility] : null,
+                  ].filter(Boolean).join(' · ')}
+                </p>
                 <h1 className="text-3xl md:text-4xl font-bold text-[#0f1729] leading-tight">{room.name}</h1>
-                {roomRating.count > 0 && (
+                {org && (
+                  <p className="text-sm text-[#64748b] mt-1">
+                    Объявление размещает: <span className="font-medium text-[#475569]">{org.name}</span>
+                  </p>
+                )}
+                {rating.count > 0 && (
                   <div className="mt-2">
-                    <StarRating value={roomRating.average} size="sm" showValue />
+                    <StarRating value={rating.average} size="sm" showValue />
                     <span className="text-xs text-[#94a3b8] ml-2">
-                      ({roomRating.count} {roomRating.count === 1 ? 'отзыв' : roomRating.count < 5 ? 'отзыва' : 'отзывов'})
+                      ({rating.count} {rating.count === 1 ? 'отзыв' : rating.count < 5 ? 'отзыва' : 'отзывов'})
                     </span>
                   </div>
                 )}
@@ -164,7 +172,7 @@ export default function RoomDetailPage() {
               {[
                 { icon: Users, label: 'Вместимость', value: `${room.capacity} чел.` },
                 ...(room.area ? [{ icon: Maximize, label: 'Площадь', value: `${room.area} м²` }] : []),
-                { icon: Clock, label: 'Мин. время', value: `${room.minBookingDuration} мин` },
+                { icon: Clock, label: 'Часы работы', value: `${room.openTime || '09:00'}–${room.closeTime || '21:00'}` },
                 { icon: Shield, label: 'Статус', value: room.status === 'ACTIVE' ? 'Активно' : 'Неактивно' },
               ].map((stat, i) => (
                 <div key={i} className="bg-[#faf8f3] rounded-xl p-4 border border-[#e8e4dc] hover:border-[#d4a853]/30 transition-colors">
@@ -190,7 +198,7 @@ export default function RoomDetailPage() {
             <AvailabilityCalendar
               roomId={room.id}
               selectedDate={startDate}
-              onSelectDate={canCreateBooking(user, room) ? handleSelectDate : undefined}
+              onSelectDate={canBook(user, room) ? handleSelectDate : undefined}
             />
           </div>
 
@@ -202,19 +210,19 @@ export default function RoomDetailPage() {
         {/* Sidebar */}
         <div className="lg:col-span-1">
           <div ref={bookingPanelRef} className="sticky top-24 scroll-mt-24 animate-slide-in-right">
-            {canCreateBooking(user, room) ? (
+            {canBook(user, room) ? (
               <>
                 {bookingError && (
                   <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-lg text-sm mb-4">{bookingError}</div>
                 )}
-                <BookingForm room={room} startDate={startDate} onStartDateChange={setStartDate} onSubmit={handleBooking} loading={submitting} />
+                <BookingForm room={room} user={user} startDate={startDate} onStartDateChange={setStartDate} onSubmit={handleBooking} loading={submitting} />
               </>
             ) : user && room.status !== 'ACTIVE' ? (
               <div className="bg-white rounded-2xl border border-[#e8e4dc] p-6 text-sm text-[#475569]">
                 Помещение сейчас неактивно и недоступно для бронирования
               </div>
             ) : user ? (
-              <div className="bg-gradient-to-br from-violet-50 to-purple-50 border border-violet-200 rounded-2xl p-6">
+              <div className="bg-violet-50 border border-violet-200 rounded-2xl p-6">
                 <Shield className="w-8 h-8 text-violet-600 mb-3" />
                 <p className="text-sm font-medium text-violet-900">Это помещение доступно только для сотрудников организации</p>
               </div>

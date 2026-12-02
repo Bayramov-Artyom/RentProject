@@ -1,31 +1,31 @@
 import type { Booking, Review, ReviewRating, ReviewSort, User } from '../types';
 import {
   apiRequest,
-  getBookingsByUser,
-  getReviewByBooking,
-  getReviewsByRoom,
+  userBookings,
+  reviewByBooking,
+  roomReviews,
 } from './db';
 
 // Аренда состоялась: заявка завершена или оплачена и срок уже прошёл.
-export function isBookingUsed(booking: Booking): boolean {
+export function bookingUsed(booking: Booking): boolean {
   if (booking.status === 'COMPLETED') return true;
   if (booking.status === 'PAID' && new Date(booking.endsAt) <= new Date()) return true;
   return false;
 }
 
-export function getReviewableBookings(userId: string, roomId: string): Booking[] {
-  return getBookingsByUser(userId)
-    .filter(b => b.roomId === roomId && isBookingUsed(b) && !getReviewByBooking(b.id))
+export function reviewableBookings(userId: string, roomId: string): Booking[] {
+  return userBookings(userId)
+    .filter(b => b.roomId === roomId && bookingUsed(b) && !reviewByBooking(b.id))
     .sort((a, b) => new Date(b.endsAt).getTime() - new Date(a.endsAt).getTime());
 }
 
-export function canLeaveReview(user: User | null, roomId: string): boolean {
+export function canReview(user: User | null, roomId: string): boolean {
   if (!user) return false;
-  return getReviewableBookings(user.id, roomId).length > 0;
+  return reviewableBookings(user.id, roomId).length > 0;
 }
 
-export function getRoomRating(roomId: string): { average: number; count: number } {
-  const reviews = getReviewsByRoom(roomId);
+export function roomRating(roomId: string): { average: number; count: number } {
+  const reviews = roomReviews(roomId);
   if (reviews.length === 0) return { average: 0, count: 0 };
   const sum = reviews.reduce((acc, r) => acc + r.rating, 0);
   return { average: Math.round((sum / reviews.length) * 10) / 10, count: reviews.length };
@@ -44,21 +44,21 @@ export function sortReviews(reviews: Review[], sort: ReviewSort): Review[] {
   }
 }
 
-export async function createRoomReview(input: {
+export async function addReview(input: {
   roomId: string;
   userId: string;
   bookingId: string;
   rating: number;
   text: string;
 }): Promise<{ success: boolean; error?: string; review?: Review }> {
-  const booking = getBookingsByUser(input.userId).find(b => b.id === input.bookingId);
+  const booking = userBookings(input.userId).find(b => b.id === input.bookingId);
   if (!booking || booking.roomId !== input.roomId || booking.userId !== input.userId) {
     return { success: false, error: 'Заявка не найдена' };
   }
-  if (!isBookingUsed(booking)) {
+  if (!bookingUsed(booking)) {
     return { success: false, error: 'Отзыв можно оставить только после пользования помещением' };
   }
-  if (getReviewByBooking(booking.id)) {
+  if (reviewByBooking(booking.id)) {
     return { success: false, error: 'Вы уже оставили отзыв по этой аренде' };
   }
 

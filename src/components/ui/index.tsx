@@ -9,14 +9,14 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export function Button({ variant = 'primary', size = 'md', className, children, ...props }: ButtonProps) {
-  const base = 'inline-flex items-center justify-center font-medium rounded-lg transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed relative overflow-hidden';
+  const base = 'inline-flex items-center justify-center font-medium transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed relative';
   const variants = {
-    primary: 'btn-premium focus:ring-[#1e3a5f]',
+    primary: 'btn-premium focus:ring-[#a3a3a3]',
     gold: 'btn-gold focus:ring-[#d4a853]',
-    secondary: 'bg-[#f4f1ea] text-[#1e293b] hover:bg-[#e8e4dc] focus:ring-[#d4a853] border border-[#e2ddd4]',
-    danger: 'bg-gradient-to-br from-red-600 to-red-700 text-white hover:from-red-700 hover:to-red-800 focus:ring-red-500 hover:shadow-lg hover:shadow-red-500/20',
-    ghost: 'text-[#64748b] hover:bg-[#f4f1ea] hover:text-[#0f1729] focus:ring-[#d4a853]',
-    outline: 'border-[1.5px] border-[#e2ddd4] text-[#1e293b] hover:border-[#d4a853] hover:bg-[#faf8f3] focus:ring-[#d4a853] transition-all duration-300',
+    secondary: 'bg-[var(--btn-bg)] text-[var(--btn-fg)] hover:bg-[var(--btn-hover)] focus:ring-[#a3a3a3] border border-[var(--btn-border)]',
+    danger: 'bg-red-700 text-white hover:bg-red-800 focus:ring-red-500',
+    ghost: 'text-[#64748b] hover:bg-[var(--surface-muted)] hover:text-[var(--page-fg)] focus:ring-[#d4a853]',
+    outline: 'border-[1.5px] border-[var(--border-soft)] text-[var(--page-fg)] hover:border-[#d4a853] hover:bg-[var(--surface-soft)] focus:ring-[#d4a853]',
   };
   const sizes = {
     sm: 'px-3.5 py-1.5 text-xs',
@@ -42,8 +42,8 @@ export function Input({ label, error, className, id, ...props }: InputProps) {
       <input
         id={id}
         className={cn(
-          'input-premium w-full px-4 py-2.5 rounded-lg text-sm',
-          error ? 'border-red-300 focus:border-red-400 focus:ring-red-100' : '',
+          'input-premium w-full px-4 py-2.5 text-sm',
+          error ? 'border-red-300 focus:border-red-400' : '',
           className
         )}
         {...props}
@@ -65,7 +65,7 @@ export function Textarea({ label, error, className, id, ...props }: TextareaProp
       <textarea
         id={id}
         className={cn(
-          'input-premium w-full px-4 py-2.5 rounded-lg text-sm resize-none',
+          'input-premium w-full px-4 py-2.5 text-sm resize-none',
           error ? 'border-red-300' : '',
           className
         )}
@@ -89,7 +89,7 @@ export function Select({ label, error, options, className, id, ...props }: Selec
       <select
         id={id}
         className={cn(
-          'input-premium w-full px-4 py-2.5 rounded-lg text-sm bg-white cursor-pointer appearance-none',
+          'input-premium w-full px-4 py-2.5 text-sm bg-white cursor-pointer appearance-none',
           'bg-[url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'12\' viewBox=\'0 0 12 12\'%3E%3Cpath fill=\'%2364748b\' d=\'M6 8L1 3h10z\'/%3E%3C/svg%3E")] bg-[length:12px] bg-[right_12px_center] bg-no-repeat pr-10',
           error ? 'border-red-300' : '',
           className
@@ -119,12 +119,12 @@ export function Badge({ children, variant = 'gray', className, pulse }: BadgePro
     orange: 'bg-orange-50 text-orange-800 border-orange-200',
     gray: 'bg-slate-50 text-slate-700 border-slate-200',
     purple: 'bg-violet-50 text-violet-800 border-violet-200',
-    gold: 'bg-gradient-to-r from-amber-50 to-yellow-50 text-amber-900 border-amber-300',
-    navy: 'bg-gradient-to-r from-slate-800 to-slate-700 text-white border-slate-600',
+    gold: 'bg-amber-50 text-amber-900 border-amber-300',
+    navy: 'bg-[var(--btn-bg)] text-[var(--btn-fg)] border-[var(--btn-border)]',
   };
   return (
     <span className={cn(
-      'inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-semibold border tracking-wide',
+      'inline-flex items-center px-2.5 py-1 text-[11px] font-semibold border tracking-wide',
       variants[variant],
       pulse && 'badge-pulse',
       className
@@ -145,7 +145,7 @@ export function Card({ children, className, onClick, premium }: CardProps) {
   return (
     <div
       className={cn(
-        'rounded-xl overflow-hidden',
+        'overflow-hidden',
         premium ? 'card-premium' : 'bg-white border border-[#e8e4dc] shadow-sm',
         onClick && 'cursor-pointer',
         className
@@ -179,17 +179,16 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
 
   if (!isOpen) return null;
 
-  // Портал в body: анимации с transform у родителей ломают position: fixed.
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fade-in">
       <div className="absolute inset-0 bg-[#0f1729]/60 backdrop-blur-sm" onClick={onClose} />
-      <div role="dialog" aria-modal="true" className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col animate-scale-in border border-[#e8e4dc]">
+      <div role="dialog" aria-modal="true" className="relative bg-white shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col animate-scale-in border border-[#e8e4dc]">
         <div className="flex items-center justify-between p-5 border-b border-[#f4f1ea] shrink-0">
           <div>
             <div className="accent-line mb-2" />
             <h3 className="text-lg font-bold text-[#0f1729]">{title}</h3>
           </div>
-          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-lg text-[#64748b] hover:bg-[#f4f1ea] hover:text-[#0f1729] transition-all">
+          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center text-[#64748b] hover:bg-[#f4f1ea] hover:text-[#0f1729] transition-all">
             <span className="text-xl leading-none">&times;</span>
           </button>
         </div>
