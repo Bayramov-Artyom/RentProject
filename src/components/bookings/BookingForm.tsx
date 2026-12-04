@@ -86,7 +86,7 @@ export function BookingForm({ room, user = null, startDate, onStartDateChange, o
     <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-[#e8e4dc] shadow-xl shadow-[#0f1729]/5 overflow-hidden">
       <div className="bg-[var(--btn-bg)] text-[var(--btn-fg)] border-b border-[var(--btn-border)] p-5">
         <h3 className="font-bold flex items-center gap-2">
-          <Calendar className="w-5 h-5 text-[#d4a853]" />
+          <Calendar className="w-5 h-5 text-[#d6c093]" />
           Бронирование
         </h3>
         <p className="text-xs opacity-60 mt-1">Часы работы: {openTime}–{closeTime}</p>
@@ -100,7 +100,7 @@ export function BookingForm({ room, user = null, startDate, onStartDateChange, o
             value={startDate}
             min={toDateInputValue(now)}
             onChange={e => onStartDateChange(e.target.value)}
-            className="w-full px-4 py-2.5 bg-[#faf8f3] border border-[#e8e4dc] rounded-lg text-sm focus:outline-none focus:border-[#d4a853] focus:ring-2 focus:ring-[#d4a853]/10 transition-all"
+            className="w-full px-4 py-2.5 bg-[#faf8f3] border border-[#e8e4dc] rounded-lg text-sm focus:outline-none focus:border-[#d6c093] focus:ring-2 focus:ring-[#d6c093]/10 transition-all"
           />
         </div>
 
@@ -118,7 +118,7 @@ export function BookingForm({ room, user = null, startDate, onStartDateChange, o
                   setDuration((d) => Math.min(d, max));
                 }
               }}
-              className="w-full px-4 py-2.5 bg-[#faf8f3] border border-[#e8e4dc] rounded-lg text-sm focus:outline-none focus:border-[#d4a853] focus:ring-2 focus:ring-[#d4a853]/10 transition-all"
+              className="w-full px-4 py-2.5 bg-[#faf8f3] border border-[#e8e4dc] rounded-lg text-sm focus:outline-none focus:border-[#d6c093] focus:ring-2 focus:ring-[#d6c093]/10 transition-all"
             >
               {slots.map(t => <option key={t} value={t}>{t}</option>)}
             </select>
@@ -132,7 +132,7 @@ export function BookingForm({ room, user = null, startDate, onStartDateChange, o
           <select
             value={duration}
             onChange={e => setDuration(Number(e.target.value))}
-            className="w-full px-4 py-2.5 bg-[#faf8f3] border border-[#e8e4dc] rounded-lg text-sm focus:outline-none focus:border-[#d4a853] focus:ring-2 focus:ring-[#d4a853]/10 transition-all"
+            className="w-full px-4 py-2.5 bg-[#faf8f3] border border-[#e8e4dc] rounded-lg text-sm focus:outline-none focus:border-[#d6c093] focus:ring-2 focus:ring-[#d6c093]/10 transition-all"
           >
             {durationOptions().map(d => (
               <option key={d} value={d}>{d} {pluralize(d, unit)}</option>
@@ -147,7 +147,7 @@ export function BookingForm({ room, user = null, startDate, onStartDateChange, o
             onChange={e => setComment(e.target.value)}
             rows={2}
             placeholder="Опишите цель бронирования..."
-            className="w-full px-4 py-2.5 bg-[#faf8f3] border border-[#e8e4dc] rounded-lg text-sm focus:outline-none focus:border-[#d4a853] focus:ring-2 focus:ring-[#d4a853]/10 transition-all resize-none"
+            className="w-full px-4 py-2.5 bg-[#faf8f3] border border-[#e8e4dc] rounded-lg text-sm focus:outline-none focus:border-[#d6c093] focus:ring-2 focus:ring-[#d6c093]/10 transition-all resize-none"
           />
         </div>
 

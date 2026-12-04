@@ -85,13 +85,13 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-[calc(100vh-200px)] flex items-center justify-center px-4 py-12 relative overflow-hidden">
-      <div className="absolute top-10 right-10 w-96 h-96 bg-[#d4a853]/5 rounded-full blur-3xl" />
+      <div className="absolute top-10 right-10 w-96 h-96 bg-[#d6c093]/5 rounded-full blur-3xl" />
       <div className="absolute bottom-10 left-10 w-80 h-80 bg-[#1e3a5f]/5 rounded-full blur-3xl" />
 
       <div className="w-full max-w-md relative animate-fade-in-up">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-14 h-14 bg-[var(--btn-bg)] text-[var(--btn-fg)] border border-[var(--btn-border)] mb-5 shadow-lg shadow-[#0f1729]/20">
-            <Building2 className="w-7 h-7 text-[#d4a853]" />
+            <Building2 className="w-7 h-7 text-[#d6c093]" />
           </div>
           <h1 className="text-2xl font-bold text-[#0f1729] mb-2">
             {challengeToken ? 'Код аутентификатора' : 'Добро пожаловать'}
@@ -162,7 +162,7 @@ export default function LoginPage() {
           {!challengeToken && (
             <div className="mt-5 text-center text-sm text-[#64748b]">
               Нет аккаунта?{' '}
-              <Link to="/register" className="text-[#1e3a5f] hover:text-[#d4a853] font-semibold transition-colors">Зарегистрироваться</Link>
+              <Link to="/register" className="text-[#1e3a5f] hover:text-[#d6c093] font-semibold transition-colors">Зарегистрироваться</Link>
             </div>
           )}
         </div>
@@ -176,7 +176,7 @@ export default function LoginPage() {
                   key={account.email}
                   type="button"
                   onClick={() => handleDemoLogin(account.email, account.password)}
-                  className="group text-left p-3 bg-white hover:bg-[#faf8f3] border border-[#e8e4dc] hover:border-[#d4a853]/30 transition-all duration-300"
+                  className="group text-left p-3 bg-white hover:bg-[#faf8f3] border border-[#e8e4dc] hover:border-[#d6c093]/30 transition-all duration-300"
                 >
                   <div className="flex items-center gap-2.5">
                     <div className={`w-8 h-8 ${account.color} flex items-center justify-center text-white text-xs font-bold`}>

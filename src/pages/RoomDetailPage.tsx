@@ -46,7 +46,7 @@ export default function RoomDetailPage() {
         </div>
         <h2 className="text-xl font-bold text-[#0f1729] mb-2">Помещение не найдено</h2>
         <p className="text-[#64748b] mb-6">Возможно, оно было удалено или перемещено</p>
-        <button onClick={() => navigate('/')} className="text-[#1e3a5f] hover:text-[#d4a853] font-semibold transition-colors">
+        <button onClick={() => navigate('/')} className="text-[#1e3a5f] hover:text-[#d6c093] font-semibold transition-colors">
           ← Вернуться в каталог
         </button>
       </div>
@@ -118,7 +118,7 @@ export default function RoomDetailPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
-      <button onClick={() => navigate(-1)} className="flex items-center gap-1.5 text-sm text-[#64748b] hover:text-[#d4a853] mb-6 transition-colors group">
+      <button onClick={() => navigate(-1)} className="flex items-center gap-1.5 text-sm text-[#64748b] hover:text-[#d6c093] mb-6 transition-colors group">
         <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" /> Назад
       </button>
 
@@ -163,7 +163,7 @@ export default function RoomDetailPage() {
             </div>
 
             <div className="flex items-center gap-2 text-[#64748b] mb-6">
-              <MapPin className="w-4 h-4 text-[#d4a853]" />
+              <MapPin className="w-4 h-4 text-[#d6c093]" />
               <span>{room.address}, {room.city}</span>
             </div>
 
@@ -175,8 +175,8 @@ export default function RoomDetailPage() {
                 { icon: Clock, label: 'Часы работы', value: `${room.openTime || '09:00'}–${room.closeTime || '21:00'}` },
                 { icon: Shield, label: 'Статус', value: room.status === 'ACTIVE' ? 'Активно' : 'Неактивно' },
               ].map((stat, i) => (
-                <div key={i} className="bg-[#faf8f3] rounded-xl p-4 border border-[#e8e4dc] hover:border-[#d4a853]/30 transition-colors">
-                  <stat.icon className="w-5 h-5 text-[#d4a853] mb-2" />
+                <div key={i} className="bg-[#faf8f3] rounded-xl p-4 border border-[#e8e4dc] hover:border-[#d6c093]/30 transition-colors">
+                  <stat.icon className="w-5 h-5 text-[#d6c093] mb-2" />
                   <div className="text-sm font-bold text-[#0f1729]">{stat.value}</div>
                   <div className="text-xs text-[#94a3b8]">{stat.label}</div>
                 </div>

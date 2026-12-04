@@ -302,6 +302,10 @@ export async function updateOrganization(id: string, data: Partial<Organization>
   return result.organization;
 }
 
+export async function deleteOrganization(id: string): Promise<void> {
+  await apiRequest(`/api/organizations/${id}/delete`, { method: 'POST', body: '{}' }, 'write');
+}
+
 export function getMembers(): OrganizationMember[] { return state.members.slice(); }
 export function orgMember(orgId: string, userId: string): OrganizationMember | undefined {
   const found = state.members.find((member) => member.organizationId === orgId && member.userId === userId);
@@ -361,6 +365,10 @@ export async function updateRoom(id: string, data: Partial<Omit<Room, 'area'>> &
   return result.room;
 }
 
+export async function deleteRoom(id: string): Promise<void> {
+  await apiRequest(`/api/rooms/${id}/delete`, { method: 'POST', body: '{}' }, 'write');
+}
+
 export function getBookings(): Booking[] { return state.bookings.slice(); }
 export function getBookingById(id: string): Booking | undefined { return state.bookings.find((booking) => booking.id === id); }
 export function roomBookings(roomId: string): Booking[] { return state.bookings.filter((booking) => booking.roomId === roomId); }
@@ -377,6 +385,22 @@ export async function hideReview(reviewId: string, hidden = true): Promise<void>
     method: 'POST',
     body: JSON.stringify({ hidden }),
   }, 'write');
+}
+
+export async function deleteReview(reviewId: string): Promise<void> {
+  await apiRequest(`/api/reviews/${reviewId}/delete`, { method: 'POST', body: '{}' }, 'write');
+}
+
+export async function deleteBooking(bookingId: string): Promise<void> {
+  await apiRequest(`/api/bookings/${bookingId}/delete`, { method: 'POST', body: '{}' }, 'write');
+}
+
+export async function deleteNotification(notificationId: string): Promise<void> {
+  await apiRequest(`/api/notifications/${notificationId}/delete`, { method: 'POST', body: '{}' }, 'write');
+}
+
+export async function deleteUser(userId: string): Promise<void> {
+  await apiRequest(`/api/users/${userId}/delete`, { method: 'POST', body: '{}' }, 'write');
 }
 
 export async function setUserBlocked(userId: string, blocked: boolean): Promise<void> {
@@ -421,4 +445,107 @@ export async function claimChat(bookingId: string, claim: boolean): Promise<Book
   }, 'write');
   if (!result.booking) throw new Error('Сервер не вернул заявку');
   return result.booking;
+}
+
+/** Подмешивает сообщения чата без полной перезагрузки snapshot. */
+export function mergeChatMessages(
+  bookingId: string,
+  incoming: BookingMessage[],
+  bookingPatch?: Partial<Booking>,
+): void {
+  if (incoming.length > 0) {
+    const known = new Set(state.bookingMessages.map((message) => message.id));
+    const fresh = incoming.filter((message) => !known.has(message.id));
+    if (fresh.length > 0) {
+      state = {
+        ...state,
+        bookingMessages: [...state.bookingMessages, ...fresh],
+      };
+    }
+  }
+  if (bookingPatch) {
+    state = {
+      ...state,
+      bookings: state.bookings.map((booking) => (
+        booking.id === bookingId ? { ...booking, ...bookingPatch } : booking
+      )),
+    };
+  }
+  emit();
+}
+
+export async function pollBookingChat(bookingId: string, after?: string): Promise<{
+  messages: BookingMessage[];
+  booking?: Booking;
+}> {
+  const query = after ? `?after=${encodeURIComponent(after)}` : '';
+  const token = localStorage.getItem(TOKEN_KEY);
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch(`/api/bookings/${bookingId}/messages${query}`, {
+    headers,
+    cache: 'no-store',
+  });
+  const data = await response.json().catch(() => ({})) as {
+    error?: string;
+    messages?: BookingMessage[];
+    booking?: Booking;
+  };
+  if (!response.ok) throw new Error(data.error || 'Не удалось обновить чат');
+  const messages = data.messages || [];
+  mergeChatMessages(bookingId, messages, data.booking ? {
+    chatClaimedBy: data.booking.chatClaimedBy,
+    chatClaimedAt: data.booking.chatClaimedAt,
+  } : undefined);
+  return { messages, booking: data.booking };
+}
+
+async function fetchRevision(): Promise<string> {
+  const token = localStorage.getItem(TOKEN_KEY);
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch('/api/revision', { headers, cache: 'no-store' });
+  if (!response.ok) throw new Error('revision failed');
+  const data = await response.json() as { revision?: string | number };
+  return String(data.revision ?? '');
+}
+
+/**
+ * Тихий фон: раз в несколько секунд спрашиваем «есть ли изменения».
+ * Полный snapshot качаем только когда revision изменился — без reload страницы.
+ */
+export function startBackgroundSync(intervalMs = 3000): () => void {
+  let stopped = false;
+  let lastRevision = '';
+  let inflight = false;
+
+  const tick = async () => {
+    if (stopped || inflight || document.hidden) return;
+    inflight = true;
+    try {
+      const revision = await fetchRevision();
+      if (!revision) return;
+      if (lastRevision && revision !== lastRevision) {
+        await loadState();
+      }
+      lastRevision = revision;
+    } catch {
+      /* сеть/сервер — пропустим тик */
+    } finally {
+      inflight = false;
+    }
+  };
+
+  void tick();
+  const timer = window.setInterval(() => { void tick(); }, intervalMs);
+  const onVisibility = () => {
+    if (!document.hidden) void tick();
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+
+  return () => {
+    stopped = true;
+    window.clearInterval(timer);
+    document.removeEventListener('visibilitychange', onVisibility);
+  };
 }

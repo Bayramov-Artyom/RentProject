@@ -161,32 +161,93 @@ function cleanHttpUrl(value, message) {
   return url;
 }
 
+const MAX_PHOTO_BYTES = 500 * 1024;
+
 function cleanPhotos(list) {
   if (!Array.isArray(list)) throw new HttpError(400, 'Некорректный список фото');
-  const urls = [];
+  const items = [];
   for (const item of list.slice(0, 8)) {
     const raw = typeof item === 'string' ? item : item?.url;
     const url = String(raw || '').trim();
     if (!url) continue;
-    urls.push(cleanHttpUrl(url, 'Ссылка на фото должна начинаться с http:// или https://'));
+    if (/^https?:\/\//i.test(url)) {
+      items.push({ kind: 'url', url: cleanHttpUrl(url, 'Ссылка на фото должна начинаться с http:// или https://') });
+      continue;
+    }
+    if (/^\/api\/photos\/[a-zA-Z0-9-]+$/i.test(url)) {
+      items.push({ kind: 'ref', url });
+      continue;
+    }
+    const match = url.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/i);
+    if (!match) {
+      throw new HttpError(400, 'Фото: укажите https-ссылку или загрузите изображение с устройства');
+    }
+    const mime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
+    const data = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
+    if (!data.length) throw new HttpError(400, 'Пустой файл фото');
+    if (data.length > MAX_PHOTO_BYTES) {
+      throw new HttpError(400, 'Фото слишком большое после сжатия (макс. 500 КБ). Выберите другое изображение');
+    }
+    items.push({ kind: 'data', mime, data });
   }
-  return urls;
+  return items;
 }
 
-async function replacePhotos(client, roomId, urls) {
+async function replacePhotos(client, roomId, items) {
+  const prepared = [];
+  for (const item of items) {
+    if (item.kind === 'ref') {
+      const photoId = item.url.split('/').pop();
+      const existing = await client.query(
+        `SELECT url, mime_type, data FROM room_photos WHERE id = $1 AND room_id = $2`,
+        [photoId, roomId],
+      );
+      if (!existing.rows[0]) throw new HttpError(400, 'Одно из фото не найдено. Загрузите его заново');
+      const row = existing.rows[0];
+      if (row.data) prepared.push({ kind: 'data', mime: row.mime_type || 'image/jpeg', data: row.data });
+      else prepared.push({ kind: 'url', url: row.url });
+    } else {
+      prepared.push(item);
+    }
+  }
+
   await client.query('DELETE FROM room_photos WHERE room_id = $1', [roomId]);
-  for (let index = 0; index < urls.length; index += 1) {
-    await client.query(
-      `INSERT INTO room_photos (id, room_id, url, sort_order) VALUES ($1, $2, $3, $4)`,
-      [crypto.randomUUID(), roomId, urls[index], index],
-    );
+  for (let index = 0; index < prepared.length; index += 1) {
+    const id = crypto.randomUUID();
+    const item = prepared[index];
+    if (item.kind === 'data') {
+      await client.query(
+        `INSERT INTO room_photos (id, room_id, url, sort_order, mime_type, data)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [id, roomId, `/api/photos/${id}`, index, item.mime, item.data],
+      );
+    } else {
+      await client.query(
+        `INSERT INTO room_photos (id, room_id, url, sort_order) VALUES ($1, $2, $3, $4)`,
+        [id, roomId, item.url, index],
+      );
+    }
   }
 }
 
 async function roomPlusPhotos(client, roomId) {
   const room = await client.query('SELECT * FROM rooms WHERE id = $1', [roomId]);
-  const photos = await client.query('SELECT * FROM room_photos WHERE room_id = $1 ORDER BY sort_order, created_at', [roomId]);
+  const photos = await client.query(
+    `SELECT id, room_id, url, sort_order, created_at, mime_type, (data IS NOT NULL) AS has_data
+     FROM room_photos WHERE room_id = $1 ORDER BY sort_order, created_at`,
+    [roomId],
+  );
   return mapRoom(room.rows[0], photos.rows, { includeEgrnMeta: true });
+}
+
+export async function getRoomPhotoFile(photoId) {
+  const result = await pool.query(
+    `SELECT data, mime_type FROM room_photos WHERE id = $1`,
+    [photoId],
+  );
+  const row = result.rows[0];
+  if (!row?.data) throw new HttpError(404, 'Фото не найдено');
+  return { data: row.data, mimeType: row.mime_type || 'image/jpeg' };
 }
 
 function assertPublicListing(roomLike, { orgTrusted = false } = {}) {
@@ -1166,6 +1227,12 @@ export async function hideReview(user, reviewId, body = {}) {
   };
 }
 
+export async function deleteReview(user, reviewId) {
+  requireAdmin(user);
+  const result = await pool.query('DELETE FROM reviews WHERE id = $1 RETURNING id', [reviewId]);
+  if (result.rows.length === 0) throw new HttpError(404, 'Отзыв не найден');
+}
+
 export async function setUserBlocked(user, targetUserId, body = {}) {
   requireAdmin(user);
   const blocked = body?.blocked !== false && body?.blocked !== 'false';
@@ -1184,6 +1251,68 @@ export async function setUserBlocked(user, targetUserId, body = {}) {
     await pool.query('DELETE FROM sessions WHERE user_id = $1', [targetUserId]);
   }
   return updated.rows[0];
+}
+
+async function wipeBooking(client, bookingId) {
+  await client.query('DELETE FROM notifications WHERE booking_id = $1', [bookingId]);
+  await client.query('DELETE FROM booking_messages WHERE booking_id = $1', [bookingId]);
+  await client.query('DELETE FROM reviews WHERE booking_id = $1', [bookingId]);
+  const deleted = await client.query('DELETE FROM bookings WHERE id = $1 RETURNING id', [bookingId]);
+  if (deleted.rows.length === 0) throw new HttpError(404, 'Заявка не найдена');
+}
+
+export async function deleteBooking(user, bookingId) {
+  requireAdmin(user);
+  await withTx(async (client) => {
+    await wipeBooking(client, bookingId);
+  });
+}
+
+export async function deleteNotification(user, notificationId) {
+  requireAdmin(user);
+  const result = await pool.query('DELETE FROM notifications WHERE id = $1 RETURNING id', [notificationId]);
+  if (result.rows.length === 0) throw new HttpError(404, 'Уведомление не найдено');
+}
+
+export async function deleteUser(user, targetUserId) {
+  requireAdmin(user);
+  if (targetUserId === user.id) throw new HttpError(400, 'Нельзя удалить собственный аккаунт');
+
+  const egrnKeys = [];
+  await withTx(async (client) => {
+    const target = await client.query('SELECT id, role FROM users WHERE id = $1 FOR UPDATE', [targetUserId]);
+    if (target.rows.length === 0) throw new HttpError(404, 'Пользователь не найден');
+    if (target.rows[0].role === 'GLOBAL_ADMIN') {
+      throw new HttpError(400, 'Нельзя удалить администратора площадки');
+    }
+
+    const ownedOrgs = await client.query('SELECT id FROM organizations WHERE owner_id = $1', [targetUserId]);
+    for (const org of ownedOrgs.rows) {
+      const rooms = await client.query('SELECT id, egrn_storage_key FROM rooms WHERE organization_id = $1', [org.id]);
+      for (const room of rooms.rows) {
+        const wiped = await wipeRoom(client, room.id);
+        if (wiped.egrn_storage_key) egrnKeys.push(wiped.egrn_storage_key);
+      }
+      const bookingIds = await client.query('SELECT id FROM bookings WHERE organization_id = $1', [org.id]);
+      for (const row of bookingIds.rows) await wipeBooking(client, row.id);
+      await client.query('DELETE FROM organization_members WHERE organization_id = $1', [org.id]);
+      await client.query('DELETE FROM organizations WHERE id = $1', [org.id]);
+    }
+
+    const userBookings = await client.query('SELECT id FROM bookings WHERE user_id = $1', [targetUserId]);
+    for (const row of userBookings.rows) await wipeBooking(client, row.id);
+
+    await client.query('UPDATE bookings SET chat_claimed_by = NULL, chat_claimed_at = NULL WHERE chat_claimed_by = $1', [targetUserId]);
+    await client.query('DELETE FROM organization_members WHERE user_id = $1', [targetUserId]);
+    await client.query('DELETE FROM auth_challenges WHERE user_id = $1', [targetUserId]);
+    await client.query('DELETE FROM sessions WHERE user_id = $1', [targetUserId]);
+    await client.query('DELETE FROM notifications WHERE user_id = $1', [targetUserId]);
+    await client.query('DELETE FROM reviews WHERE user_id = $1', [targetUserId]);
+    await client.query('DELETE FROM booking_messages WHERE sender_id = $1', [targetUserId]);
+    await client.query('DELETE FROM users WHERE id = $1', [targetUserId]);
+  });
+
+  for (const key of egrnKeys) deleteEgrnFile(key);
 }
 
 export async function postBookingMessage(user, bookingId, body) {
@@ -1248,4 +1377,103 @@ export async function claimBookingChat(user, bookingId, body = {}) {
     );
     return mapBooking(updated, true);
   });
+}
+
+/** Дешёвая метка актуальности данных — клиент сравнивает и тянет snapshot только при изменении. */
+export async function getDataRevision() {
+  const result = await pool.query(`
+    SELECT EXTRACT(EPOCH FROM GREATEST(
+      COALESCE((SELECT MAX(updated_at) FROM bookings), TIMESTAMPTZ 'epoch'),
+      COALESCE((SELECT MAX(created_at) FROM bookings), TIMESTAMPTZ 'epoch'),
+      COALESCE((SELECT MAX(updated_at) FROM rooms), TIMESTAMPTZ 'epoch'),
+      COALESCE((SELECT MAX(updated_at) FROM organizations), TIMESTAMPTZ 'epoch'),
+      COALESCE((SELECT MAX(updated_at) FROM organization_members), TIMESTAMPTZ 'epoch'),
+      COALESCE((SELECT MAX(created_at) FROM booking_messages), TIMESTAMPTZ 'epoch'),
+      COALESCE((SELECT MAX(created_at) FROM notifications), TIMESTAMPTZ 'epoch'),
+      COALESCE((SELECT MAX(created_at) FROM reviews), TIMESTAMPTZ 'epoch')
+    ))::bigint AS rev
+  `);
+  return String(result.rows[0]?.rev || '0');
+}
+
+/** Лёгкая подгрузка новых сообщений чата без полного snapshot. */
+export async function listBookingMessages(user, bookingId, after) {
+  const bookingResult = await pool.query('SELECT * FROM bookings WHERE id = $1', [bookingId]);
+  if (bookingResult.rows.length === 0) throw new HttpError(404, 'Заявка не найдена');
+  const booking = bookingResult.rows[0];
+  await assertChatAccess(pool, user, booking);
+
+  const params = [bookingId];
+  let sql = `SELECT * FROM booking_messages WHERE booking_id = $1`;
+  if (after) {
+    const date = new Date(after);
+    if (!Number.isNaN(date.getTime())) {
+      params.push(date.toISOString());
+      sql += ` AND created_at > $2`;
+    }
+  }
+  sql += ' ORDER BY created_at ASC LIMIT 200';
+  const messages = await pool.query(sql, params);
+  return {
+    messages: messages.rows.map(mapBookingMessage),
+    booking: mapBooking(booking, true),
+  };
+}
+
+async function wipeRoom(client, roomId) {
+  const room = await client.query(
+    'SELECT id, egrn_storage_key FROM rooms WHERE id = $1 FOR UPDATE',
+    [roomId],
+  );
+  if (room.rows.length === 0) throw new HttpError(404, 'Помещение не найдено');
+  const bookingIds = await client.query('SELECT id FROM bookings WHERE room_id = $1', [roomId]);
+  const ids = bookingIds.rows.map((row) => row.id);
+  if (ids.length > 0) {
+    await client.query('DELETE FROM notifications WHERE booking_id = ANY($1::text[])', [ids]);
+    await client.query('DELETE FROM booking_messages WHERE booking_id = ANY($1::text[])', [ids]);
+    await client.query('DELETE FROM reviews WHERE booking_id = ANY($1::text[])', [ids]);
+    await client.query('DELETE FROM bookings WHERE id = ANY($1::text[])', [ids]);
+  }
+  await client.query('DELETE FROM reviews WHERE room_id = $1', [roomId]);
+  await client.query('DELETE FROM room_photos WHERE room_id = $1', [roomId]);
+  await client.query('DELETE FROM rooms WHERE id = $1', [roomId]);
+  return room.rows[0];
+}
+
+export async function deleteRoom(user, roomId) {
+  const removed = await withTx(async (client) => {
+    const room = await client.query('SELECT * FROM rooms WHERE id = $1', [roomId]);
+    if (room.rows.length === 0) throw new HttpError(404, 'Помещение не найдено');
+    await requireManager(client, room.rows[0].organization_id, user, 'Недостаточно прав для удаления помещения');
+    return wipeRoom(client, roomId);
+  });
+  deleteEgrnFile(removed.egrn_storage_key);
+}
+
+export async function deleteOrganization(user, orgId) {
+  const egrnKeys = [];
+  await withTx(async (client) => {
+    const org = await client.query('SELECT * FROM organizations WHERE id = $1 FOR UPDATE', [orgId]);
+    if (org.rows.length === 0) throw new HttpError(404, 'Организация не найдена');
+    await requireOwner(client, orgId, user, 'Удалить организацию может только владелец');
+
+    const rooms = await client.query('SELECT id, egrn_storage_key FROM rooms WHERE organization_id = $1', [orgId]);
+    for (const room of rooms.rows) {
+      const wiped = await wipeRoom(client, room.id);
+      if (wiped.egrn_storage_key) egrnKeys.push(wiped.egrn_storage_key);
+    }
+
+    const bookingIds = await client.query('SELECT id FROM bookings WHERE organization_id = $1', [orgId]);
+    const ids = bookingIds.rows.map((row) => row.id);
+    if (ids.length > 0) {
+      await client.query('DELETE FROM notifications WHERE booking_id = ANY($1::text[])', [ids]);
+      await client.query('DELETE FROM booking_messages WHERE booking_id = ANY($1::text[])', [ids]);
+      await client.query('DELETE FROM reviews WHERE booking_id = ANY($1::text[])', [ids]);
+      await client.query('DELETE FROM bookings WHERE id = ANY($1::text[])', [ids]);
+    }
+
+    await client.query('DELETE FROM organization_members WHERE organization_id = $1', [orgId]);
+    await client.query('DELETE FROM organizations WHERE id = $1', [orgId]);
+  });
+  for (const key of egrnKeys) deleteEgrnFile(key);
 }

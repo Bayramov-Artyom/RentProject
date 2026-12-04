@@ -36,6 +36,15 @@ import {
   setOrgTrusted,
   postBookingMessage,
   claimBookingChat,
+  listBookingMessages,
+  getDataRevision,
+  getRoomPhotoFile,
+  deleteRoom,
+  deleteOrganization,
+  deleteReview,
+  deleteBooking,
+  deleteNotification,
+  deleteUser,
   hideReview,
   setUserBlocked,
 } from './actions.js';
@@ -106,6 +115,11 @@ function createApp() {
     res.json({ ok: true });
   }));
 
+  app.get('/api/revision', asyncRoute(async (_req, res) => {
+    const revision = await getDataRevision();
+    res.json({ revision });
+  }));
+
   app.get('/api/bootstrap', asyncRoute(async (req, res) => {
     const snapshot = await buildSnapshot(req.user);
     res.json({ ...snapshot, invalidToken: Boolean(req.invalidToken && req.authToken) });
@@ -165,6 +179,12 @@ function createApp() {
     await sendState(res, user, { organization });
   }));
 
+  app.post('/api/organizations/:id/delete', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    await deleteOrganization(user, req.params.id);
+    await sendState(res, user);
+  }));
+
   app.post('/api/members', asyncRoute(async (req, res) => {
     const user = requireUser(req);
     const member = await inviteMember(user, req.body);
@@ -193,6 +213,19 @@ function createApp() {
     const user = requireUser(req);
     const room = await updateRoom(user, req.params.id, req.body);
     await sendState(res, user, { room });
+  }));
+
+  app.post('/api/rooms/:id/delete', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    await deleteRoom(user, req.params.id);
+    await sendState(res, user);
+  }));
+
+  app.get('/api/photos/:id', asyncRoute(async (req, res) => {
+    const file = await getRoomPhotoFile(req.params.id);
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+    res.send(file.data);
   }));
 
   app.post('/api/rooms/:id/egrn', (req, res, next) => {
@@ -283,6 +316,12 @@ function createApp() {
     await sendState(res, user, { booking });
   }));
 
+  app.get('/api/bookings/:id/messages', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    const payload = await listBookingMessages(user, req.params.id, req.query.after);
+    res.json(payload);
+  }));
+
   app.post('/api/bookings/:id/messages', asyncRoute(async (req, res) => {
     const user = requireUser(req);
     const message = await postBookingMessage(user, req.params.id, req.body);
@@ -307,15 +346,39 @@ function createApp() {
     await sendState(res, user, { review });
   }));
 
+  app.post('/api/reviews/:id/delete', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    await deleteReview(user, req.params.id);
+    await sendState(res, user);
+  }));
+
+  app.post('/api/bookings/:id/delete', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    await deleteBooking(user, req.params.id);
+    await sendState(res, user);
+  }));
+
   app.post('/api/users/:id/block', asyncRoute(async (req, res) => {
     const user = requireUser(req);
     await setUserBlocked(user, req.params.id, req.body);
     await sendState(res, user);
   }));
 
+  app.post('/api/users/:id/delete', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    await deleteUser(user, req.params.id);
+    await sendState(res, user);
+  }));
+
   app.post('/api/notifications/:id/read', asyncRoute(async (req, res) => {
     const user = requireUser(req);
     await markNotificationRead(user, req.params.id);
+    await sendState(res, user);
+  }));
+
+  app.post('/api/notifications/:id/delete', asyncRoute(async (req, res) => {
+    const user = requireUser(req);
+    await deleteNotification(user, req.params.id);
     await sendState(res, user);
   }));
 

@@ -40,7 +40,7 @@ export function StarRating({ value, onChange, size = 'md', showValue, className 
             <Star
               className={cn(
                 sizes[size],
-                filled || half ? 'text-[#d4a853] fill-[#d4a853]' : 'text-[#cbd5e1] fill-transparent'
+                filled || half ? 'text-[#d6c093] fill-[#d6c093]' : 'text-[#cbd5e1] fill-transparent'
               )}
             />
           </button>

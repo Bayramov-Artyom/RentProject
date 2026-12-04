@@ -1,14 +1,15 @@
 ﻿import React from 'react';
 import { Link } from 'react-router-dom';
 import { currentUser } from '../../lib/auth';
-import { getOrgById, orgRooms, updateRoom, createRoom, uploadEgrn } from '../../lib/db';
+import { getOrgById, orgRooms, createRoom, updateRoom, uploadEgrn, deleteRoom } from '../../lib/db';
 import { canEditRooms } from '../../lib/permissions';
 import { currentMember } from '../../lib/org';
 import { Button, Input, Select, Textarea, Modal } from '../../components/ui';
 import { PUBLICATION_STATUS_LABELS, ROOM_TYPE_LABELS, RENT_TYPE_LABELS, VISIBILITY_LABELS } from '../../types';
 import type { Organization, Room, RoomType, RentType, RoomVisibility } from '../../types';
-import { cn, formatPrice, generateSlug } from '../../lib/utils';
-import { Plus, Edit, Power, Eye, ExternalLink, Trash2, ImagePlus, FileCheck2, FileWarning, ShieldCheck } from 'lucide-react';
+import { formatPrice, generateSlug } from '../../lib/utils';
+import { compressImageFile } from '../../lib/images';
+import { Plus, Edit, ExternalLink, Trash2, ImagePlus, FileCheck2, FileWarning, ShieldCheck } from 'lucide-react';
 
 const MAX_ROOM_PHOTOS = 8;
 
@@ -36,10 +37,11 @@ export default function OrgRoomsPage() {
   const canManage = canEditRooms(user, org.id);
   const rooms = orgRooms(org.id);
 
-  const changeStatus = (roomId: string, status: 'ACTIVE' | 'INACTIVE') => {
+  const removeRoom = (room: Room) => {
+    if (!window.confirm(`Удалить помещение «${room.name}» безвозвратно? Связанные заявки тоже будут удалены.`)) return;
     setError('');
-    void updateRoom(roomId, { status }).then(() => setRefresh(r => r + 1)).catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : 'Не удалось обновить помещение');
+    void deleteRoom(room.id).then(() => setRefresh((r) => r + 1)).catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : 'Не удалось удалить помещение');
     });
   };
 
@@ -67,10 +69,9 @@ export default function OrgRoomsPage() {
           <div key={room.id} className={`card-premium rounded-xl p-5 animate-fade-in-up stagger-${Math.min(i + 1, 6)}`}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex-1">
-                <Link to={`/rooms/${room.slug}`} className="font-bold text-[#0f1729] hover:text-[#d4a853] transition-colors">{room.name}</Link>
+                <Link to={`/rooms/${room.slug}`} className="font-bold text-[#0f1729] hover:text-[#d6c093] transition-colors">{room.name}</Link>
                 <div className="text-sm text-[#64748b] mt-1 mb-1">
                   {[
-                    room.status === 'ACTIVE' ? 'Активно' : 'Неактивно',
                     VISIBILITY_LABELS[room.visibility],
                     pubLabel(room, org.trusted),
                     ROOM_TYPE_LABELS[room.roomType],
@@ -87,23 +88,17 @@ export default function OrgRoomsPage() {
                 )}
               </div>
               <div className="flex items-center gap-2">
-                <Link to={`/rooms/${room.slug}`} className="flex items-center gap-1.5 px-3 h-9 rounded-lg text-sm font-medium text-[#1e3a5f] hover:text-[#d4a853] hover:bg-[#f4f1ea] transition-all">
-                  <ExternalLink className="w-4 h-4" /> {room.status === 'ACTIVE' ? 'Забронировать' : 'Открыть'}
+                <Link to={`/rooms/${room.slug}`} className="flex items-center gap-1.5 px-3 h-9 rounded-lg text-sm font-medium text-[#1e3a5f] hover:text-[#d6c093] hover:bg-[#f4f1ea] transition-all">
+                  <ExternalLink className="w-4 h-4" /> Открыть
                 </Link>
               {canManage && (
                 <>
                   <button onClick={() => { setEditRoom(room); setShowForm(true); }} className="w-9 h-9 flex items-center justify-center rounded-lg text-[#64748b] hover:text-[#1e3a5f] hover:bg-[#f4f1ea] transition-all" title="Редактировать">
                     <Edit className="w-4 h-4" />
                   </button>
-                  {room.status === 'ACTIVE' ? (
-                    <button onClick={() => changeStatus(room.id, 'INACTIVE')} className="w-9 h-9 flex items-center justify-center rounded-lg text-[#64748b] hover:text-rose-600 hover:bg-rose-50 transition-all" title="Деактивировать">
-                      <Power className="w-4 h-4" />
-                    </button>
-                  ) : (
-                    <button onClick={() => changeStatus(room.id, 'ACTIVE')} className="w-9 h-9 flex items-center justify-center rounded-lg text-[#64748b] hover:text-emerald-600 hover:bg-emerald-50 transition-all" title="Активировать">
-                      <Eye className="w-4 h-4" />
-                    </button>
-                  )}
+                  <button onClick={() => removeRoom(room)} className="w-9 h-9 flex items-center justify-center rounded-lg text-[#64748b] hover:text-rose-600 hover:bg-rose-50 transition-all" title="Удалить">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </>
               )}
               </div>
@@ -151,12 +146,14 @@ function RoomFormModal({ isOpen, onClose, room, org, onSave }: {
   const [openTime, setOpenTime] = React.useState(room?.openTime || '09:00');
   const [closeTime, setCloseTime] = React.useState(room?.closeTime || '21:00');
   const [photoUrls, setPhotoUrls] = React.useState<string[]>(
-    room?.photos?.length ? room.photos.map((photo) => photo.url) : [''],
+    room?.photos?.length ? room.photos.map((photo) => photo.url) : [],
   );
   const [notApartmentConfirmed, setNotApartmentConfirmed] = React.useState(Boolean(room?.notApartmentConfirmed || org.trusted));
   const [egrnFile, setEgrnFile] = React.useState<File | null>(null);
   const [error, setError] = React.useState('');
   const [saving, setSaving] = React.useState(false);
+  const [compressing, setCompressing] = React.useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     if (room) {
@@ -165,30 +162,39 @@ function RoomFormModal({ isOpen, onClose, room, org, onSave }: {
       setPrice(String(room.pricePerHour || room.pricePerDay || room.pricePerWeek || room.pricePerMonth || ''));
       setCapacity(String(room.capacity)); setArea(String(room.area || ''));
       setOpenTime(room.openTime || '09:00'); setCloseTime(room.closeTime || '21:00');
-      setPhotoUrls(room.photos?.length ? room.photos.map((photo) => photo.url) : ['']);
+      setPhotoUrls(room.photos?.length ? room.photos.map((photo) => photo.url) : []);
       setNotApartmentConfirmed(Boolean(room.notApartmentConfirmed));
       setEgrnFile(null);
     }
   }, [room]);
 
-  const updatePhotoUrl = (index: number, value: string) => {
-    setPhotoUrls((current) => current.map((url, i) => (i === index ? value : url)));
-  };
-
-  const addPhotoField = () => {
-    setPhotoUrls((current) => (current.length >= MAX_ROOM_PHOTOS ? current : [...current, '']));
-  };
-
   const removePhotoField = (index: number) => {
-    setPhotoUrls((current) => {
-      const next = current.filter((_, i) => i !== index);
-      return next.length > 0 ? next : [''];
-    });
+    setPhotoUrls((current) => current.filter((_, i) => i !== index));
+  };
+
+  const onPickFiles = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setError('');
+    setCompressing(true);
+    try {
+      const next = [...photoUrls];
+      for (const file of Array.from(files)) {
+        if (next.length >= MAX_ROOM_PHOTOS) break;
+        const dataUrl = await compressImageFile(file);
+        next.push(dataUrl);
+      }
+      setPhotoUrls(next);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Не удалось обработать изображение');
+    } finally {
+      setCompressing(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault(); setError('');
-    if (saving) return;
+    if (saving || compressing) return;
     if (!name || name.length < 3) { setError('Название должно содержать минимум 3 символа'); return; }
     if (!address) { setError('Укажите адрес'); return; }
     if (!capacity || Number(capacity) < 1) { setError('Укажите вместимость'); return; }
@@ -196,8 +202,11 @@ function RoomFormModal({ isOpen, onClose, room, org, onSave }: {
 
     const cleanedPhotos = photoUrls.map((url) => url.trim()).filter(Boolean);
     for (const url of cleanedPhotos) {
-      if (!/^https?:\/\//i.test(url)) {
-        setError('Ссылка на фото должна начинаться с http:// или https://');
+      const ok = /^https?:\/\//i.test(url)
+        || /^\/api\/photos\//i.test(url)
+        || /^data:image\//i.test(url);
+      if (!ok) {
+        setError('Фото должно быть с устройства или по https-ссылке');
         return;
       }
     }
@@ -279,35 +288,49 @@ function RoomFormModal({ isOpen, onClose, room, org, onSave }: {
         </div>
         <p className="text-xs text-[#94a3b8] -mt-2">Эти часы определяют доступные слоты при бронировании</p>
 
-        <div className="space-y-2">
+        <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
             <label className="text-sm font-medium text-[#334155]">Фотографии</label>
-            <span className="text-xs text-[#94a3b8]">{photoUrls.filter((url) => url.trim()).length}/{MAX_ROOM_PHOTOS}</span>
+            <span className="text-xs text-[#94a3b8]">{photoUrls.length}/{MAX_ROOM_PHOTOS}</span>
           </div>
-          {photoUrls.map((url, index) => (
-            <div key={index} className={cn('flex gap-2', index === 0 ? 'items-end' : 'items-center')}>
-              <div className="flex-1">
-                <Input
-                  label={index === 0 ? 'URL фото' : undefined}
-                  value={url}
-                  onChange={(e) => updatePhotoUrl(index, e.target.value)}
-                  placeholder={`https://... (фото ${index + 1})`}
-                />
-              </div>
+          <p className="text-xs text-[#94a3b8]">Файлы сжимаются на устройстве и хранятся в базе, без папки uploads в проекте.</p>
+          {photoUrls.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {photoUrls.map((url, index) => (
+                <div key={`${index}-${url.slice(0, 24)}`} className="relative group aspect-[4/3] rounded-lg overflow-hidden border border-[var(--border-soft)] bg-[var(--surface-muted)]">
+                  <img src={url} alt={`Фото ${index + 1}`} className="w-full h-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => removePhotoField(index)}
+                    className="absolute top-1.5 right-1.5 w-8 h-8 rounded-lg bg-black/55 text-white flex items-center justify-center opacity-90 hover:bg-rose-600 transition-colors"
+                    title="Удалить фото"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {photoUrls.length < MAX_ROOM_PHOTOS && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                className="hidden"
+                onChange={(e) => void onPickFiles(e.target.files)}
+              />
               <button
                 type="button"
-                onClick={() => removePhotoField(index)}
-                className="w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-lg text-rose-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                title="Удалить фото"
+                disabled={compressing}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1e3a5f] hover:text-[#d6c093] transition-colors disabled:opacity-50"
               >
-                <Trash2 className="w-4 h-4" />
+                <ImagePlus className="w-4 h-4" />
+                {compressing ? 'Сжимаем фото…' : 'Загрузить с устройства'}
               </button>
-            </div>
-          ))}
-          {photoUrls.length < MAX_ROOM_PHOTOS && (
-            <button type="button" onClick={addPhotoField} className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1e3a5f] hover:text-[#d4a853] transition-colors">
-              <ImagePlus className="w-4 h-4" /> Добавить ещё фото
-            </button>
+            </>
           )}
         </div>
 

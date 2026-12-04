@@ -58,10 +58,11 @@ export function mapMember(row) {
 }
 
 export function mapPhoto(row) {
+  const hasData = Boolean(row.has_data ?? row.data);
   return {
     id: row.id,
     roomId: row.room_id,
-    url: row.url,
+    url: hasData ? `/api/photos/${row.id}` : row.url,
     sortOrder: row.sort_order,
     createdAt: iso(row.created_at),
   };

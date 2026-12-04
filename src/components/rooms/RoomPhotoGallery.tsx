@@ -11,7 +11,7 @@ import 'swiper/css';
 import 'swiper/css/navigation';
 import 'swiper/css/pagination';
 
-const FALLBACK = 'https://placehold.co/800x600/1e3a5f/d4a853?text=Помещение';
+const FALLBACK = 'https://placehold.co/800x600/1E3932/D6C093?text=%D0%9F%D0%BE%D0%BC%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D0%B5';
 
 interface RoomPhotoGalleryProps {
   photos?: RoomPhoto[];
@@ -50,8 +50,8 @@ export function RoomPhotoGallery({
   return (
     <div
       className={cn(
-        'room-photo-gallery relative overflow-hidden bg-[#1a1a1a]',
-        isCard ? 'aspect-[4/3]' : 'aspect-[16/10] shadow-xl shadow-[#0f1729]/10',
+        'room-photo-gallery relative overflow-hidden bg-[#182521]',
+        isCard ? 'aspect-[4/3]' : 'aspect-[16/10] shadow-xl shadow-[#1e3932]/10',
         className,
       )}
     >
@@ -87,7 +87,7 @@ export function RoomPhotoGallery({
       </Swiper>
 
       {!isCard && (
-        <div className="pointer-events-none absolute inset-0 z-[1] bg-[#0f1729]/25" />
+        <div className="pointer-events-none absolute inset-0 z-[1] bg-[#1e3932]/20" />
       )}
 
       {hasMany && (
@@ -97,7 +97,7 @@ export function RoomPhotoGallery({
             type="button"
             aria-label="Предыдущее фото"
             className={cn(
-              'room-gallery-nav absolute left-2 top-1/2 z-[2] -translate-y-1/2 flex items-center justify-center rounded-full bg-white/90 text-[#0f1729] shadow-md backdrop-blur-sm transition hover:bg-white',
+              'room-gallery-nav absolute left-2 top-1/2 z-[2] -translate-y-1/2 flex items-center justify-center rounded-full bg-[#f7f5ef]/95 text-[#1e3932] shadow-md backdrop-blur-sm transition hover:bg-[#fbfaf6]',
               isCard ? 'h-7 w-7 opacity-0 group-hover:opacity-100' : 'h-9 w-9',
             )}
             onClick={(event) => event.stopPropagation()}
@@ -109,7 +109,7 @@ export function RoomPhotoGallery({
             type="button"
             aria-label="Следующее фото"
             className={cn(
-              'room-gallery-nav absolute right-2 top-1/2 z-[2] -translate-y-1/2 flex items-center justify-center rounded-full bg-white/90 text-[#0f1729] shadow-md backdrop-blur-sm transition hover:bg-white',
+              'room-gallery-nav absolute right-2 top-1/2 z-[2] -translate-y-1/2 flex items-center justify-center rounded-full bg-[#f7f5ef]/95 text-[#1e3932] shadow-md backdrop-blur-sm transition hover:bg-[#fbfaf6]',
               isCard ? 'h-7 w-7 opacity-0 group-hover:opacity-100' : 'h-9 w-9',
             )}
             onClick={(event) => event.stopPropagation()}

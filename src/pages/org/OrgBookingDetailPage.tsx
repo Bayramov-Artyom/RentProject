@@ -37,7 +37,7 @@ export default function OrgBookingDetailPage() {
     return (
       <div className="text-center py-16 animate-fade-in">
         <p className="text-[#64748b]">Бронирование не найдено</p>
-        <Link to="/org/bookings" className="text-[#1e3a5f] hover:text-[#d4a853] font-semibold mt-2 inline-block">← Назад</Link>
+        <Link to="/org/bookings" className="text-[#1e3a5f] hover:text-[#d6c093] font-semibold mt-2 inline-block">← Назад</Link>
       </div>
     );
   }
@@ -48,7 +48,7 @@ export default function OrgBookingDetailPage() {
 
   return (
     <div className="max-w-3xl animate-fade-in">
-      <button onClick={() => navigate('/org/bookings')} className="flex items-center gap-1.5 text-sm text-[#64748b] hover:text-[#d4a853] mb-6 transition-colors group">
+      <button onClick={() => navigate('/org/bookings')} className="flex items-center gap-1.5 text-sm text-[#64748b] hover:text-[#d6c093] mb-6 transition-colors group">
         <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" /> Назад к бронированиям
       </button>
 

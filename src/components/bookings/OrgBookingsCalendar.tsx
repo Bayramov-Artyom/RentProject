@@ -42,16 +42,6 @@ function revenueForDay(bookings: Booking[], day: Date): number {
     .reduce((sum, booking) => sum + Number(booking.totalPrice || 0), 0);
 }
 
-function potentialRevenueForDay(bookings: Booking[], day: Date): number {
-  const key = dayKey(day);
-  return bookings
-    .filter((booking) => {
-      if (!['CONFIRMED', 'AWAITING_PAYMENT'].includes(booking.status)) return false;
-      return dayKey(new Date(booking.startsAt)) === key;
-    })
-    .reduce((sum, booking) => sum + Number(booking.totalPrice || 0), 0);
-}
-
 export function OrgBookingsCalendar({ bookings, roomsById }: OrgBookingsCalendarProps) {
   const now = new Date();
   const [month, setMonth] = React.useState(now.getMonth());
@@ -76,7 +66,6 @@ export function OrgBookingsCalendar({ bookings, roomsById }: OrgBookingsCalendar
     .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
 
   const revenue = revenueForDay(bookings, selectedDate);
-  const potential = potentialRevenueForDay(bookings, selectedDate);
 
   const cells: (number | null)[] = [];
   for (let i = 0; i < startWeekday; i += 1) cells.push(null);
@@ -134,7 +123,7 @@ export function OrgBookingsCalendar({ bookings, roomsById }: OrgBookingsCalendar
               {count > 0 && (
                 <span className={cn(
                   'absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full',
-                  isSelected ? 'bg-[#d4a853]' : 'bg-[#d4a853]',
+                  isSelected ? 'bg-[#d6c093]' : 'bg-[#d6c093]',
                 )} />
               )}
             </button>
@@ -146,15 +135,9 @@ export function OrgBookingsCalendar({ bookings, roomsById }: OrgBookingsCalendar
         <div className="text-xs font-semibold uppercase tracking-wider text-[#94a3b8]">
           {selectedDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}
         </div>
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <div className="text-[11px] text-[#94a3b8]">Выручка за день</div>
-            <div className="text-lg font-bold text-[#0f1729]">{formatPrice(revenue)}</div>
-          </div>
-          <div className="text-right">
-            <div className="text-[11px] text-[#94a3b8]">Ожидается</div>
-            <div className="text-sm font-semibold text-amber-700">{formatPrice(potential)}</div>
-          </div>
+        <div>
+          <div className="text-[11px] text-[#94a3b8]">Выручка за день</div>
+          <div className="text-lg font-bold text-[#0f1729]">{formatPrice(revenue)}</div>
         </div>
         <div className="text-xs text-[#64748b]">Заявок в этот день: <span className="font-semibold text-[#0f1729]">{dayBookings.length}</span></div>
       </div>
@@ -166,7 +149,7 @@ export function OrgBookingsCalendar({ bookings, roomsById }: OrgBookingsCalendar
             <Link
               key={booking.id}
               to={`/org/bookings/${booking.id}`}
-              className="block rounded-lg border border-[#e8e4dc] bg-white p-2.5 hover:border-[#d4a853]/40 transition-colors"
+              className="block rounded-lg border border-[#e8e4dc] bg-white p-2.5 hover:border-[#d6c093]/40 transition-colors"
             >
               <div className="text-sm font-semibold text-[#0f1729] truncate">{room?.name || 'Помещение'}</div>
               <div className="text-[11px] text-[#94a3b8] mt-0.5">

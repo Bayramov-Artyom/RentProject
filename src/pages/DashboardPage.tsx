@@ -82,7 +82,7 @@ export default function DashboardPage() {
         {/* Bookings */}
         <div className="lg:col-span-2 animate-fade-in-up stagger-2">
           <h2 className="text-lg font-bold text-[#0f1729] mb-5 flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-[#d4a853]" />
+            <Calendar className="w-5 h-5 text-[#d6c093]" />
             Мои бронирования
             <span className="text-sm font-normal text-[#94a3b8]">({bookings.length})</span>
           </h2>
@@ -90,7 +90,7 @@ export default function DashboardPage() {
           {bookings.length === 0 ? (
             <Card className="p-10 text-center" premium>
               <p className="text-[#64748b] mb-4">У вас пока нет бронирований</p>
-              <Link to="/" className="text-[#1e3a5f] hover:text-[#d4a853] font-semibold transition-colors inline-flex items-center gap-1">
+              <Link to="/" className="text-[#1e3a5f] hover:text-[#d6c093] font-semibold transition-colors inline-flex items-center gap-1">
                 Найти помещение <ArrowRight className="w-4 h-4" />
               </Link>
             </Card>
@@ -140,7 +140,7 @@ export default function DashboardPage() {
                         )}
                       </div>
                       <div className="flex items-center gap-3">
-                        <Link to={`/bookings/${booking.id}`} className="text-sm text-[#1e3a5f] hover:text-[#d4a853] font-medium transition-colors">
+                        <Link to={`/bookings/${booking.id}`} className="text-sm text-[#1e3a5f] hover:text-[#d6c093] font-medium transition-colors">
                           Подробнее →
                         </Link>
                         {canCancel && (
@@ -161,7 +161,7 @@ export default function DashboardPage() {
         <div className="space-y-5 animate-fade-in-up stagger-3">
           <Card className="p-5" premium>
             <h3 className="font-bold text-[#0f1729] mb-3 flex items-center gap-2">
-              <Building className="w-5 h-5 text-[#d4a853]" />
+              <Building className="w-5 h-5 text-[#d6c093]" />
               Организации
             </h3>
             {memberships.length > 0 ? (
@@ -174,7 +174,7 @@ export default function DashboardPage() {
                   >
                     <span className="text-sm font-medium text-[#475569] group-hover:text-[#0f1729]">{org!.name}</span>
                     <span className="flex items-center gap-1 text-xs text-[#94a3b8]">
-                      {ORG_ROLE_LABELS[member.role]} <ArrowRight className="w-3.5 h-3.5 group-hover:text-[#d4a853]" />
+                      {ORG_ROLE_LABELS[member.role]} <ArrowRight className="w-3.5 h-3.5 group-hover:text-[#d6c093]" />
                     </span>
                   </button>
                 ))}
@@ -183,7 +183,7 @@ export default function DashboardPage() {
               <p className="text-sm text-[#94a3b8] mb-3">Вы не являетесь участником организации</p>
             )}
             {canCreateOrg && (
-              <Link to="/org/new" className="text-sm text-[#1e3a5f] hover:text-[#d4a853] font-semibold transition-colors inline-flex items-center gap-1">
+              <Link to="/org/new" className="text-sm text-[#1e3a5f] hover:text-[#d6c093] font-semibold transition-colors inline-flex items-center gap-1">
                 <Plus className="w-3.5 h-3.5" /> Создать организацию
               </Link>
             )}
@@ -191,7 +191,7 @@ export default function DashboardPage() {
 
           <Card className="p-5" premium>
             <h3 className="font-bold text-[#0f1729] mb-3 flex items-center gap-2">
-              <Bell className="w-5 h-5 text-[#d4a853]" />
+              <Bell className="w-5 h-5 text-[#d6c093]" />
               Уведомления
               {unreadCount > 0 && (
                 <span className="ml-auto bg-rose-500 text-white text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">

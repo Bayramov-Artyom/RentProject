@@ -71,7 +71,7 @@ export default function OrgBookingsPage() {
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-2 flex-wrap">
-                      <Link to={`/org/bookings/${booking.id}`} className="font-bold text-[#0f1729] hover:text-[#d4a853] transition-colors">
+                      <Link to={`/org/bookings/${booking.id}`} className="font-bold text-[#0f1729] hover:text-[#d6c093] transition-colors">
                         {room?.name || 'Помещение'}
                       </Link>
                       <Badge variant={getStatusVariant(booking.status)} pulse={booking.status === 'PENDING'}>

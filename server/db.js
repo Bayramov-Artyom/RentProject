@@ -297,6 +297,17 @@ async function migrate() {
     )
   `);
   await pool.query(`CREATE INDEX IF NOT EXISTS booking_messages_booking_idx ON booking_messages (booking_id, created_at)`);
+  await pool.query(`ALTER TABLE room_photos ADD COLUMN IF NOT EXISTS mime_type TEXT`);
+  await pool.query(`ALTER TABLE room_photos ADD COLUMN IF NOT EXISTS data BYTEA`);
+
+  // После отказа от «деактивации» возвращаем в каталог одобренные публичные объявления.
+  await pool.query(`
+    UPDATE rooms
+    SET status = 'ACTIVE', updated_at = now()
+    WHERE visibility = 'PUBLIC'
+      AND publication_status = 'APPROVED'
+      AND status = 'INACTIVE'
+  `);
 
   await pool.query(`ALTER TABLE notifications ADD COLUMN IF NOT EXISTS booking_id TEXT`);
   await pool.query(`

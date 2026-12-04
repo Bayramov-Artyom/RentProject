@@ -35,13 +35,13 @@ export default function CreateOrgPage() {
 
   return (
     <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
-      <Link to="/dashboard" className="flex items-center gap-1.5 text-sm text-[#64748b] hover:text-[#d4a853] mb-6 transition-colors group">
+      <Link to="/dashboard" className="flex items-center gap-1.5 text-sm text-[#64748b] hover:text-[#d6c093] mb-6 transition-colors group">
         <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" /> В личный кабинет
       </Link>
 
       <div className="flex items-center gap-4 mb-8">
         <div className="w-12 h-12 rounded-xl bg-[var(--btn-bg)] text-[var(--btn-fg)] border border-[var(--btn-border)] flex items-center justify-center shadow-lg shadow-[#0f1729]/10">
-          <Building className="w-6 h-6 text-[#d4a853]" />
+          <Building className="w-6 h-6 text-[#d6c093]" />
         </div>
         <div>
           <h1 className="text-2xl font-bold text-[#0f1729]">Новая организация</h1>

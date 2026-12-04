@@ -86,7 +86,7 @@ export function AvailabilityCalendar({ roomId, selectedDate, onSelectDate }: Ava
                 isPast && 'text-[#cbd5e1]',
                 isOccupied && !isPast && !isSelected && 'bg-rose-50 text-rose-700 font-bold border border-rose-100 hover:border-rose-300',
                 !isOccupied && !isPast && !isSelected && 'text-[#1e293b] hover:bg-[#f4f1ea] font-medium',
-                isToday && !isOccupied && !isSelected && 'ring-2 ring-[#d4a853] ring-offset-1 font-bold',
+                isToday && !isOccupied && !isSelected && 'ring-2 ring-[#d6c093] ring-offset-1 font-bold',
                 isSelected && 'bg-[#0f1729] text-white font-bold shadow-md'
               )}
               title={isPast ? undefined : isOccupied ? 'Есть бронирования — выберите свободное время' : 'Свободно'}
@@ -107,7 +107,7 @@ export function AvailabilityCalendar({ roomId, selectedDate, onSelectDate }: Ava
           <span className="w-3 h-3 rounded bg-white border border-[#e8e4dc]" /> Свободно
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded ring-2 ring-[#d4a853]" /> Сегодня
+          <span className="w-3 h-3 rounded ring-2 ring-[#d6c093]" /> Сегодня
         </div>
         {onSelectDate && (
           <div className="flex items-center gap-1.5">

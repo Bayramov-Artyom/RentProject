@@ -85,9 +85,9 @@ async function insertSeed(client, hashes) {
       min: 60,
       status: 'ACTIVE',
       photos: [
-        'https://placehold.co/800x600/4F46E5/white?text=Переговорная+Старт',
-        'https://placehold.co/800x600/6366F1/white?text=Вид+2',
-        'https://placehold.co/800x600/818CF8/white?text=Вид+3',
+        'https://placehold.co/800x600/1E3932/D6C093?text=%D0%9F%D0%B5%D1%80%D0%B5%D0%B3%D0%BE%D0%B2%D0%BE%D1%80%D0%BD%D0%B0%D1%8F+%D0%A1%D1%82%D0%B0%D1%80%D1%82',
+        'https://placehold.co/800x600/182521/E2D0AA?text=%D0%92%D0%B8%D0%B4+2',
+        'https://placehold.co/800x600/2D403A/F7F5EF?text=%D0%92%D0%B8%D0%B4+3',
       ],
     },
     {
@@ -105,9 +105,9 @@ async function insertSeed(client, hashes) {
       min: 120,
       status: 'ACTIVE',
       photos: [
-        'https://placehold.co/800x600/059669/white?text=Конференц-зал+Форум',
-        'https://placehold.co/800x600/10B981/white?text=Сцена',
-        'https://placehold.co/800x600/34D399/white?text=Зрительный+зал',
+        'https://placehold.co/800x600/14241F/D6C093?text=%D0%9A%D0%BE%D0%BD%D1%84%D0%B5%D1%80%D0%B5%D0%BD%D1%86-%D0%B7%D0%B0%D0%BB+%D0%A4%D0%BE%D1%80%D1%83%D0%BC',
+        'https://placehold.co/800x600/1E3932/E2D0AA?text=%D0%A1%D1%86%D0%B5%D0%BD%D0%B0',
+        'https://placehold.co/800x600/3A4F47/F2F4F2?text=%D0%97%D1%80%D0%B8%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9+%D0%B7%D0%B0%D0%BB',
       ],
     },
     {
@@ -125,8 +125,8 @@ async function insertSeed(client, hashes) {
       min: 30,
       status: 'ACTIVE',
       photos: [
-        'https://placehold.co/800x600/D97706/white?text=Офис+10+мест',
-        'https://placehold.co/800x600/F59E0B/white?text=Рабочая+зона',
+        'https://placehold.co/800x600/2D403A/D6C093?text=%D0%9E%D1%84%D0%B8%D1%81+10+%D0%BC%D0%B5%D1%81%D1%82',
+        'https://placehold.co/800x600/182521/C9B07C?text=%D0%A0%D0%B0%D0%B1%D0%BE%D1%87%D0%B0%D1%8F+%D0%B7%D0%BE%D0%BD%D0%B0',
       ],
     },
     {
@@ -143,7 +143,7 @@ async function insertSeed(client, hashes) {
       pricePerHour: 0,
       min: 30,
       status: 'ACTIVE',
-      photos: ['https://placehold.co/800x600/7C3AED/white?text=Переговорная+сотрудников'],
+      photos: ['https://placehold.co/800x600/1E3932/E2D0AA?text=%D0%9F%D0%B5%D1%80%D0%B5%D0%B3%D0%BE%D0%B2%D0%BE%D1%80%D0%BD%D0%B0%D1%8F+%D1%81%D0%BE%D1%82%D1%80%D1%83%D0%B4%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2'],
     },
     {
       key: 'room5',
@@ -159,7 +159,7 @@ async function insertSeed(client, hashes) {
       pricePerHour: 0,
       min: 30,
       status: 'ACTIVE',
-      photos: ['https://placehold.co/800x600/EC4899/white?text=Зона+отдыха'],
+      photos: ['https://placehold.co/800x600/243832/D6C093?text=%D0%97%D0%BE%D0%BD%D0%B0+%D0%BE%D1%82%D0%B4%D1%8B%D1%85%D0%B0'],
     },
     {
       key: 'room6',
@@ -175,7 +175,7 @@ async function insertSeed(client, hashes) {
       pricePerMonth: 30000,
       min: 30,
       status: 'INACTIVE',
-      photos: ['https://placehold.co/800x600/6B7280/white?text=Склад'],
+      photos: ['https://placehold.co/800x600/2D403A/A3B2AC?text=%D0%A1%D0%BA%D0%BB%D0%B0%D0%B4'],
     },
   ];
 

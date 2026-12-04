@@ -1,6 +1,12 @@
 import React from 'react';
 import type { Booking, User } from '../../types';
-import { claimChat, bookingMessages, getUserById, sendBookingMsg } from '../../lib/db';
+import {
+  claimChat,
+  bookingMessages,
+  getUserById,
+  pollBookingChat,
+  sendBookingMsg,
+} from '../../lib/db';
 import { canEditBookings } from '../../lib/permissions';
 import { Button } from '../ui';
 import { formatDate } from '../../lib/utils';
@@ -18,6 +24,8 @@ export function BookingChat({ booking, user, onChange }: BookingChatProps) {
   const [sending, setSending] = React.useState(false);
   const [busyClaim, setBusyClaim] = React.useState(false);
   const bottomRef = React.useRef<HTMLDivElement>(null);
+  const listRef = React.useRef<HTMLDivElement>(null);
+  const stickToBottom = React.useRef(true);
 
   const messages = bookingMessages(booking.id);
   const isOrgSide = canEditBookings(user, booking.organizationId);
@@ -28,14 +36,33 @@ export function BookingChat({ booking, user, onChange }: BookingChatProps) {
   const needsAttention = isOrgSide && !claimedBy;
 
   React.useEffect(() => {
+    if (!stickToBottom.current) return;
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages.length]);
+
+  const lastCreatedAt = React.useRef<string | undefined>(undefined);
+  lastCreatedAt.current = messages[messages.length - 1]?.createdAt;
+
+  React.useEffect(() => {
+    const tick = () => {
+      void pollBookingChat(booking.id, lastCreatedAt.current).catch(() => undefined);
+    };
+    const id = window.setInterval(tick, 2500);
+    return () => window.clearInterval(id);
+  }, [booking.id]);
+
+  const onScroll = () => {
+    const el = listRef.current;
+    if (!el) return;
+    stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+  };
 
   const send = (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim() || sending) return;
     setSending(true);
     setError('');
+    stickToBottom.current = true;
     void sendBookingMsg(booking.id, text.trim())
       .then(() => {
         setText('');
@@ -58,7 +85,7 @@ export function BookingChat({ booking, user, onChange }: BookingChatProps) {
     <div className="rounded-xl border border-[#e8e4dc] bg-white overflow-hidden">
       <div className="px-4 py-3 border-b border-[#e8e4dc] bg-[#faf8f3] flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2 text-sm font-semibold text-[#0f1729]">
-          <MessageCircle className="w-4 h-4 text-[#d4a853]" />
+          <MessageCircle className="w-4 h-4 text-[#d6c093]" />
           Переписка по заявке
         </div>
         {isOrgSide && (
@@ -91,7 +118,7 @@ export function BookingChat({ booking, user, onChange }: BookingChatProps) {
         )}
       </div>
 
-      <div className="h-64 overflow-y-auto p-4 space-y-3 bg-white">
+      <div ref={listRef} onScroll={onScroll} className="h-64 overflow-y-auto p-4 space-y-3 bg-white">
         {messages.length === 0 && (
           <p className="text-sm text-[#94a3b8] text-center py-8">
             {isOrgSide ? 'Клиент ещё не писал. Можно написать первым.' : 'Напишите администратору организации по этой заявке'}
@@ -119,7 +146,7 @@ export function BookingChat({ booking, user, onChange }: BookingChatProps) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={isOrgSide ? 'Ответить клиенту…' : 'Спросить у администратора…'}
-          className="flex-1 px-3 py-2 rounded-lg border border-[#e8e4dc] bg-[#faf8f3] text-sm focus:outline-none focus:border-[#d4a853]"
+          className="flex-1 px-3 py-2 rounded-lg border border-[#e8e4dc] bg-[#faf8f3] text-sm focus:outline-none focus:border-[#d6c093]"
           maxLength={2000}
         />
         <Button type="submit" variant="gold" disabled={sending || !text.trim()}>

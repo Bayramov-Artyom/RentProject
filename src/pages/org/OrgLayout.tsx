@@ -28,7 +28,7 @@ export default function OrgLayout({ children }: { children: React.ReactNode }) {
           <Link to="/org/new" className="btn-gold px-6 py-2.5 text-sm inline-flex items-center gap-1.5">
             <Plus className="w-4 h-4" /> Создать организацию
           </Link>
-          <Link to="/dashboard" className="text-[#1e3a5f] hover:text-[#d4a853] font-semibold transition-colors">← Вернуться в кабинет</Link>
+          <Link to="/dashboard" className="text-[#1e3a5f] hover:text-[#d6c093] font-semibold transition-colors">← Вернуться в кабинет</Link>
         </div>
       </div>
     );
@@ -75,12 +75,12 @@ export default function OrgLayout({ children }: { children: React.ReactNode }) {
             </div>
           )}
           {!siteAdmin && member.role !== 'ADMIN' && (
-            <Link to="/org/new" className="flex items-center gap-1.5 text-sm font-medium text-[#1e3a5f] hover:text-[#d4a853] transition-colors whitespace-nowrap">
+            <Link to="/org/new" className="flex items-center gap-1.5 text-sm font-medium text-[#1e3a5f] hover:text-[#d6c093] transition-colors whitespace-nowrap">
               <Plus className="w-4 h-4" /> Новая организация
             </Link>
           )}
           {siteAdmin && (
-            <Link to="/admin" className="text-sm font-medium text-[#1e3a5f] hover:text-[#d4a853] transition-colors whitespace-nowrap">
+            <Link to="/admin" className="text-sm font-medium text-[#1e3a5f] hover:text-[#d6c093] transition-colors whitespace-nowrap">
               ← Админ площадки
             </Link>
           )}
@@ -156,7 +156,7 @@ export function OrgDashboard() {
             ].map(item => (
               <Link key={item.to} to={item.to} className="flex items-center gap-3 p-3 hover:bg-[#faf8f3] transition-colors group">
                 <span className="text-sm font-medium text-[#475569] group-hover:text-[#0f1729] transition-colors">{item.label}</span>
-                <ArrowRight className="w-4 h-4 text-[#cbd5e1] group-hover:text-[#d4a853] ml-auto transition-all group-hover:translate-x-0.5" />
+                <ArrowRight className="w-4 h-4 text-[#cbd5e1] group-hover:text-[#d6c093] ml-auto transition-all group-hover:translate-x-0.5" />
               </Link>
             ))}
           </div>

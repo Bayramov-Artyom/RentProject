@@ -33,7 +33,7 @@ export default function BookingDetailPage() {
     return (
       <div className="max-w-3xl mx-auto px-4 py-16 text-center">
         <p className="text-[#64748b]">Заявка не найдена</p>
-        <Link to="/dashboard" className="text-[#1e3a5f] hover:text-[#d4a853] font-semibold mt-2 inline-block">← В кабинет</Link>
+        <Link to="/dashboard" className="text-[#1e3a5f] hover:text-[#d6c093] font-semibold mt-2 inline-block">← В кабинет</Link>
       </div>
     );
   }
@@ -47,7 +47,7 @@ export default function BookingDetailPage() {
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in">
-      <button onClick={() => navigate('/dashboard')} className="flex items-center gap-1.5 text-sm text-[#64748b] hover:text-[#d4a853] mb-6 transition-colors group">
+      <button onClick={() => navigate('/dashboard')} className="flex items-center gap-1.5 text-sm text-[#64748b] hover:text-[#d6c093] mb-6 transition-colors group">
         <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" /> В личный кабинет
       </button>
 
@@ -93,7 +93,7 @@ export default function BookingDetailPage() {
         )}
 
         {room && (
-          <Link to={`/rooms/${room.slug}`} className="text-sm font-semibold text-[#1e3a5f] hover:text-[#d4a853]">
+          <Link to={`/rooms/${room.slug}`} className="text-sm font-semibold text-[#1e3a5f] hover:text-[#d6c093]">
             Открыть помещение →
           </Link>
         )}

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Header, Footer } from './components/layout';
-import { loadState, subscribe } from './lib/db';
+import { loadState, startBackgroundSync, subscribe } from './lib/db';
 import { isAuthenticated } from './lib/auth';
 
 // Pages
@@ -19,12 +19,21 @@ import OrgBookingDetailPage from './pages/org/OrgBookingDetailPage';
 import CreateOrgPage from './pages/org/CreateOrgPage';
 import AdminPage from './pages/AdminPage';
 import BookingDetailPage from './pages/BookingDetailPage';
+import AboutPage from './pages/AboutPage';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   if (!isAuthenticated()) {
     return <Navigate to="/login" replace />;
   }
   return <>{children}</>;
+}
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [pathname]);
+  return null;
 }
 
 function App() {
@@ -53,6 +62,11 @@ function App() {
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, []);
+
+  useEffect(() => {
+    if (!ready) return undefined;
+    return startBackgroundSync(3000);
+  }, [ready]);
 
   if (error && !ready) {
     return (
@@ -88,10 +102,12 @@ function App() {
   return (
     <HashRouter>
       <div className="min-h-screen flex flex-col bg-[var(--page-bg)] text-[var(--page-fg)] transition-colors duration-300">
+        <ScrollToTop />
         <Header />
         <main className="flex-1">
           <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/about" element={<AboutPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/rooms/:slug" element={<RoomDetailPage />} />

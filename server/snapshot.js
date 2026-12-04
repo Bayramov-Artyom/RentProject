@@ -32,7 +32,11 @@ export async function buildSnapshot(user) {
     pool.query('SELECT * FROM organizations'),
     pool.query('SELECT * FROM organization_members'),
     pool.query('SELECT * FROM rooms'),
-    pool.query('SELECT * FROM room_photos ORDER BY sort_order, created_at'),
+    pool.query(
+      `SELECT id, room_id, url, sort_order, created_at, mime_type, (data IS NOT NULL) AS has_data
+       FROM room_photos
+       ORDER BY sort_order, created_at`,
+    ),
     pool.query('SELECT * FROM bookings'),
     pool.query('SELECT * FROM notifications ORDER BY created_at DESC'),
     pool.query('SELECT * FROM reviews'),
@@ -66,7 +70,10 @@ export async function buildSnapshot(user) {
     if (isSiteAdmin) return true;
     if (memberOrgIds.has(room.organization_id)) return true;
     if (ownBookingRoomIds.has(room.id)) return true;
-    return room.visibility === 'PUBLIC' && room.status === 'ACTIVE';
+    // Каталог для гостей: все публичные одобренные активные помещения
+    return room.visibility === 'PUBLIC'
+      && room.status === 'ACTIVE'
+      && (room.publication_status === 'APPROVED' || !room.publication_status);
   });
   const visibleRoomIds = new Set(visibleRoomRows.map((room) => room.id));
 

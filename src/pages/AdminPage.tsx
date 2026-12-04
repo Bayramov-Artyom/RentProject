@@ -15,7 +15,12 @@ import {
   beginTotpSetup,
   confirmTotpSetup,
   disableTotpSetup,
-  updateRoom,
+  deleteRoom,
+  deleteOrganization,
+  deleteReview,
+  deleteBooking,
+  deleteNotification,
+  deleteUser,
   hideReview,
   setUserBlocked,
 } from '../lib/db';
@@ -24,7 +29,7 @@ import { setCurrentOrg } from '../lib/org';
 import { Badge, Button, Card, Input } from '../components/ui';
 import { BOOKING_STATUS_LABELS, ENTITY_TYPE_LABELS, PUBLICATION_STATUS_LABELS, ROOM_TYPE_LABELS, VISIBILITY_LABELS } from '../types';
 import type { Room } from '../types';
-import { CheckCircle2, XCircle, FileText, Building, Shield, ExternalLink, Power } from 'lucide-react';
+import { CheckCircle2, XCircle, FileText, Building, Shield, ExternalLink, Trash2 } from 'lucide-react';
 import { formatDate, formatPrice } from '../lib/utils';
 
 export default function AdminPage() {
@@ -103,7 +108,7 @@ export default function AdminPage() {
         <div className="accent-line mb-3" />
         <h1 className="text-2xl font-bold text-[#0f1729]">Админ площадки</h1>
         <p className="text-sm text-[#64748b] mt-1">
-          Полный доступ к модерации, организациям, помещениям, заявкам, отзывам и пользователям. Удаление карточек — через деактивацию.
+          Полный доступ к модерации и безвозвратному удалению организаций, помещений, заявок, отзывов, пользователей и уведомлений.
         </p>
       </div>
 
@@ -111,7 +116,7 @@ export default function AdminPage() {
 
       <Card className="p-5 mb-8" premium>
         <div className="flex items-start gap-3 mb-4">
-          <Shield className="w-5 h-5 text-[#d4a853] mt-0.5 shrink-0" />
+          <Shield className="w-5 h-5 text-[#d6c093] mt-0.5 shrink-0" />
           <div>
             <h2 className="font-bold text-[#0f1729]">Двухфакторная аутентификация (TOTP)</h2>
             <p className="text-sm text-[#64748b] mt-1">
@@ -233,7 +238,7 @@ export default function AdminPage() {
                 <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap mb-2">
-                      <Link to={`/rooms/${room.slug}`} className="font-bold text-[#0f1729] hover:text-[#d4a853]">{room.name}</Link>
+                      <Link to={`/rooms/${room.slug}`} className="font-bold text-[#0f1729] hover:text-[#d6c093]">{room.name}</Link>
                       <Badge variant="orange">{PUBLICATION_STATUS_LABELS.PENDING_REVIEW}</Badge>
                     </div>
                     <div className="text-sm text-[#64748b] space-y-1">
@@ -291,35 +296,27 @@ export default function AdminPage() {
                 <div className="min-w-0">
                   <div className="font-medium text-[#0f1729] truncate">{room.name}</div>
                   <div className="text-xs text-[#94a3b8]">
-                    {org?.name} · {VISIBILITY_LABELS[room.visibility]} · {room.status === 'ACTIVE' ? 'активно' : 'деактивировано'} · {PUBLICATION_STATUS_LABELS[room.publicationStatus]}
+                    {org?.name} · {VISIBILITY_LABELS[room.visibility]} · {PUBLICATION_STATUS_LABELS[room.publicationStatus]}
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Link to={`/rooms/${room.slug}`} className="inline-flex items-center gap-1 text-sm text-[#1e3a5f] hover:text-[#d4a853]">
+                  <Link to={`/rooms/${room.slug}`} className="inline-flex items-center gap-1 text-sm text-[#1e3a5f] hover:text-[#d6c093]">
                     <ExternalLink className="w-3.5 h-3.5" /> Карточка
                   </Link>
                   <Button type="button" variant="secondary" onClick={() => openOrg(room.organizationId, '/org/rooms')}>
                     Редактировать в орг.
                   </Button>
-                  {room.status === 'ACTIVE' ? (
-                    <Button
-                      type="button"
-                      variant="danger"
-                      disabled={busy === `deact-${room.id}`}
-                      onClick={() => run(`deact-${room.id}`, () => updateRoom(room.id, { status: 'INACTIVE' }))}
-                    >
-                      <Power className="w-4 h-4 mr-1" /> Деактивировать
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={busy === `act-${room.id}`}
-                      onClick={() => run(`act-${room.id}`, () => updateRoom(room.id, { status: 'ACTIVE' }))}
-                    >
-                      Активировать
-                    </Button>
-                  )}
+                  <Button
+                    type="button"
+                    variant="danger"
+                    disabled={busy === `del-${room.id}`}
+                    onClick={() => {
+                      if (!window.confirm(`Удалить помещение «${room.name}» безвозвратно?`)) return;
+                      void run(`del-${room.id}`, () => deleteRoom(room.id));
+                    }}
+                  >
+                    <Trash2 className="w-4 h-4 mr-1" /> Удалить
+                  </Button>
                 </div>
               </div>
             );
@@ -342,12 +339,23 @@ export default function AdminPage() {
                     {client?.name || 'Клиент'} · {formatDate(booking.startsAt)} — {formatDate(booking.endsAt)}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <Badge variant={booking.status === 'PENDING' ? 'yellow' : booking.status === 'PAID' ? 'green' : booking.status === 'REJECTED' || booking.status === 'CANCELLED' ? 'red' : 'gray'}>
                     {BOOKING_STATUS_LABELS[booking.status]}
                   </Badge>
                   <Button type="button" variant="secondary" onClick={() => openOrg(booking.organizationId, `/org/bookings/${booking.id}`)}>
                     Открыть
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    disabled={busy === `bdel-${booking.id}`}
+                    onClick={() => {
+                      if (!window.confirm('Удалить заявку и связанный чат/отзыв безвозвратно?')) return;
+                      void run(`bdel-${booking.id}`, () => deleteBooking(booking.id));
+                    }}
+                  >
+                    <Trash2 className="w-4 h-4 mr-1" /> Удалить
                   </Button>
                 </div>
               </div>
@@ -370,14 +378,27 @@ export default function AdminPage() {
                   <div className="text-xs text-[#94a3b8] mb-1">{author?.name || 'Пользователь'} · {formatDate(review.createdAt)}</div>
                   <div className="text-[#475569]">{review.text || '—'}</div>
                 </div>
-                <Button
-                  type="button"
-                  variant={review.hidden ? 'secondary' : 'danger'}
-                  disabled={busy === `rev-${review.id}`}
-                  onClick={() => run(`rev-${review.id}`, () => hideReview(review.id, !review.hidden))}
-                >
-                  {review.hidden ? 'Показать' : 'Скрыть'}
-                </Button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    type="button"
+                    variant={review.hidden ? 'secondary' : 'ghost'}
+                    disabled={busy === `rev-${review.id}`}
+                    onClick={() => run(`rev-${review.id}`, () => hideReview(review.id, !review.hidden))}
+                  >
+                    {review.hidden ? 'Показать' : 'Скрыть'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    disabled={busy === `rdel-${review.id}`}
+                    onClick={() => {
+                      if (!window.confirm('Удалить отзыв из базы безвозвратно?')) return;
+                      void run(`rdel-${review.id}`, () => deleteReview(review.id));
+                    }}
+                  >
+                    <Trash2 className="w-4 h-4 mr-1" /> Удалить
+                  </Button>
+                </div>
               </div>
             );
           })}
@@ -395,14 +416,27 @@ export default function AdminPage() {
                 <div className="text-xs text-[#94a3b8]">{u.email || '—'}{u.blocked ? ' · заблокирован' : ''}</div>
               </div>
               {u.role !== 'GLOBAL_ADMIN' && u.id !== user.id && (
-                <Button
-                  type="button"
-                  variant={u.blocked ? 'secondary' : 'danger'}
-                  disabled={busy === `block-${u.id}`}
-                  onClick={() => run(`block-${u.id}`, () => setUserBlocked(u.id, !u.blocked))}
-                >
-                  {u.blocked ? 'Разблокировать' : 'Заблокировать'}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant={u.blocked ? 'secondary' : 'ghost'}
+                    disabled={busy === `block-${u.id}`}
+                    onClick={() => run(`block-${u.id}`, () => setUserBlocked(u.id, !u.blocked))}
+                  >
+                    {u.blocked ? 'Разблокировать' : 'Заблокировать'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    disabled={busy === `udel-${u.id}`}
+                    onClick={() => {
+                      if (!window.confirm(`Удалить пользователя «${u.name}» и все связанные данные (организации, заявки, отзывы) безвозвратно?`)) return;
+                      void run(`udel-${u.id}`, () => deleteUser(u.id));
+                    }}
+                  >
+                    <Trash2 className="w-4 h-4 mr-1" /> Удалить
+                  </Button>
+                </div>
               )}
             </div>
           ))}
@@ -415,10 +449,23 @@ export default function AdminPage() {
           {notifications.slice(0, 20).map((n) => {
             const target = getUserById(n.userId);
             return (
-              <div key={n.id} className="border border-[#e8e4dc] bg-white px-4 py-3 text-sm">
-                <div className="font-medium text-[#0f1729]">{n.title}</div>
-                <div className="text-xs text-[#94a3b8] mb-1">{target?.name || n.userId} · {formatDate(n.createdAt)}{n.readAt ? '' : ' · непрочитано'}</div>
-                <div className="text-[#475569]">{n.message}</div>
+              <div key={n.id} className="border border-[#e8e4dc] bg-white px-4 py-3 text-sm flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-medium text-[#0f1729]">{n.title}</div>
+                  <div className="text-xs text-[#94a3b8] mb-1">{target?.name || n.userId} · {formatDate(n.createdAt)}{n.readAt ? '' : ' · непрочитано'}</div>
+                  <div className="text-[#475569]">{n.message}</div>
+                </div>
+                <Button
+                  type="button"
+                  variant="danger"
+                  disabled={busy === `ndel-${n.id}`}
+                  onClick={() => {
+                    if (!window.confirm('Удалить уведомление?')) return;
+                    void run(`ndel-${n.id}`, () => deleteNotification(n.id));
+                  }}
+                >
+                  <Trash2 className="w-4 h-4 mr-1" /> Удалить
+                </Button>
               </div>
             );
           })}
@@ -433,7 +480,7 @@ export default function AdminPage() {
             <div key={org.id} className="card-premium p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 bg-[var(--btn-bg)] text-[var(--btn-fg)] border border-[var(--btn-border)] flex items-center justify-center">
-                  <Building className="w-5 h-5 text-[#d4a853]" />
+                  <Building className="w-5 h-5 text-[#d6c093]" />
                 </div>
                 <div>
                   <div className="font-bold text-[#0f1729]">{org.name}</div>
@@ -452,6 +499,17 @@ export default function AdminPage() {
                   onClick={() => run(`trust-${org.id}`, () => setOrgTrusted(org.id, !org.trusted))}
                 >
                   {org.trusted ? 'Снять проверку' : 'Отметить проверенной'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  disabled={busy === `odel-${org.id}`}
+                  onClick={() => {
+                    if (!window.confirm(`Удалить организацию «${org.name}» со всеми помещениями и заявками?`)) return;
+                    void run(`odel-${org.id}`, () => deleteOrganization(org.id));
+                  }}
+                >
+                  <Trash2 className="w-4 h-4 mr-1" /> Удалить
                 </Button>
               </div>
             </div>
